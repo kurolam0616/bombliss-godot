@@ -1,14 +1,25 @@
 # 1010! Bombliss 3D — Godot 4.7 native remake (4 platforms)
 
-**The Godot 4.7 (GDScript · 3D · `gl_compatibility`) port of [1010! Bombliss 3D](https://github.com/kurolam0616/bombliss-3d-html) v1.3.0** — bit-exact rules against the TypeScript canon, 4 languages, illustrated how-to-play, BGM + SFX, touch-friendly drag controls, landscape + portrait, low-performance mode — exported to **Windows x64, Linux x86_64, Linux arm64 and Android (arm64-v8a APK)**.
+**The Godot 4.7 (GDScript · 3D · `gl_compatibility`) port of [1010! Bombliss 3D](https://github.com/kurolam0616/bombliss-3d-html) v1.3.0** — **v1.1.0: phone portrait support + larger, readable UI** — bit-exact rules against the TypeScript canon, 4 languages, illustrated how-to-play, BGM + SFX, touch-friendly drag controls, landscape + portrait, low-performance mode — exported to **Windows x64, Linux x86_64, Linux arm64 and Android (arm64-v8a APK)**.
 
-![Gameplay (landscape)](screenshots/game_landscape.png)
+![Gameplay (landscape)](screenshots/en/game_landscape.png)
 ![Gameplay (portrait)](screenshots/game_portrait.png)
 
 > **Download:** grab the binaries from the [**Releases**](../../releases/latest) page
 > (`Bombliss.exe`, `Bombliss.x86_64`, `Bombliss.aarch64`, `Bombliss.apk`), or build them yourself with `godot/build.sh`.
 
-## Downloads (v1.0.0)
+## What's new in v1.1.0 (mobile portrait + readability)
+
+- **Phone portrait support**: `display/window/handheld/orientation` changed from 4 (sensor landscape) to **6 (sensor)** — the APK manifest now declares `screenOrientation=13` (fullUser), so the game rotates with the phone. Portrait layouts are tested at 1080×2400, 720×1600 and 1080×1920.
+- **Bigger, readable UI**: portrait uses a 720-logical-px design width (`ui_scale = clamp(vw / 720, 1.0, 3.2)`) and **every** screen — title, HUD, custom, guide, modals, toasts — scales all text, buttons, cards and spacing. Landscape minimum font is now 16 logical px (was 12–15); on a 1080×2400 phone the smallest effective glyph height is ≥ 24 px (floor 14 px).
+- **Two-row HUD in portrait** (row 1: difficulty / score / best / turn; row 2: bomb ring + 4 chips) and the 3D camera refits whenever the HUD height changes.
+- **Safe-area margins** from `DisplayServer.get_display_safe_area()` so notches / punch-holes / gesture bars don't cover the HUD (desktop = 0; injectable for tests).
+- Guide in portrait: all 9 sections and 9 diagrams scaled and scrollable.
+- Version 1.1.0 (`[ready] Bombliss-3D 1.1.0`, Android versionName 1.1.0 / versionCode 2); selftest 72 → **77** (adds orientation, 1080×2400 layout, portrait min font px, landscape min font px, safe-area margin).
+- New capture modes: `--portrait=phone` (1080×2400), `--portrait=phone_small` (720×1600), `--landscape=phone` (2400×1080).
+- Rules untouched: parity stays 470 snapshots / 0 mismatches; strings.json, BGM and fonts unchanged.
+
+## Downloads (v1.1.0)
 
 | Platform | File | Notes |
 |---|---|---|
@@ -74,7 +85,7 @@
 | Check | Result |
 |---|---|
 | Canon rules parity vs `parity_expected_v12.json` (7 traces) | **470 snapshots, 0 mismatches** (full snapshot incl. `rngState`, `meta`, `rng5`) |
-| Selftest | **72 / 72** |
+| Selftest | **77 / 77** (adds orientation=6, 1080×2400 layout, portrait font ≥14 px, landscape font ≥16 px, safe-area margin) |
 | UI flow | 28 / 28 |
 | Input injection (touch / drag / mouse / keyboard / gamepad) | 25 / 25 |
 | Font coverage (4 langs × 111 keys) | 570 / 570, 0 missing |
@@ -84,7 +95,7 @@
 | Binaries | ELF64 x86-64 / ELF64 aarch64 / PE32+ x86-64, all with embedded PCK |
 
 Reports and logs: `verification/` (test log, parity dump, aapt2 badging, apksigner output, file headers, font coverage).
-Screenshots: `screenshots/` (English, 1920×1080 and 1080×1920 portrait) and `screenshots/zh-Hant/`.
+Screenshots: `screenshots/{en,zh-Hant,ja}/` — 15 per language: 1920×1080 desktop, 1080×1920, 1080×2400 phone portrait, 720×1600 small phone, 2400×1080 phone landscape, LOW quality, custom, guide, game over, pause modal.
 
 ## Build & test
 
@@ -109,7 +120,7 @@ godot/                  the Godot 4.7 project (open in Godot or build headless)
   tools/                build_assets.py, check_font_coverage.py, check_random_deal.py
   build.sh, test.sh, README.md
 docs/RULES.md           game rules (shared canon)
-screenshots/            gameplay, portrait, low-perf, guide, custom, game-over, title
+screenshots/            en / zh-Hant / ja — desktop, phone portrait, small phone, phone landscape, low-perf, guide, custom, game-over
 verification/           test outputs (test log, parity, badging, apksigner, headers, font coverage)
 ```
 

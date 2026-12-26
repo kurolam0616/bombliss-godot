@@ -30,7 +30,8 @@ var cli_lowperf_override: int = -1 # -1 unset, 0 high, 1 low
 var cli_bgm_override: int = -1
 var cli_lang_override: String = ""
 var cli_userdir: String = ""
-var cli_portrait: bool = false
+var cli_portrait_mode: String = ""
+var cli_landscape_mode: String = ""
 var manual_perf: bool = false
 
 # Frame-time auto low-perf probe (2s avg > 26ms)
@@ -191,8 +192,10 @@ func _parse_cli_args() -> void:
 			cli_screen = arg.substr(9).to_lower()
 		elif arg.begins_with("--difficulty="):
 			cli_diff = arg.substr(13).to_lower()
-		elif arg == "--portrait=1":
-			cli_portrait = true
+		elif arg.begins_with("--portrait="):
+			cli_portrait_mode = arg.substr(11).to_lower()
+		elif arg.begins_with("--landscape="):
+			cli_landscape_mode = arg.substr(12).to_lower()
 
 
 func _init_seed() -> void:
@@ -304,6 +307,7 @@ func _connect_ui_signals() -> void:
 		audio.play_sfx("confirm")
 		set_low_perf(false, true)
 	)
+	ui.hud_layout_changed.connect(_refit_camera_for_hud)
 
 
 func _notification(what: int) -> void:
@@ -336,7 +340,20 @@ func _on_viewport_resized() -> void:
 		sz = Vector2(1920.0, 1080.0)
 	ui.update_viewport_layout(sz.x, sz.y)
 	var hh: Vector2 = ui.measure_hud_heights()
-	scene3d.resize(sz.x, sz.y, hh.x, hh.y)
+	scene3d.resize(sz.x, sz.y, hh.x, hh.y, float(ui.safe_margins["left"]), float(ui.safe_margins["right"]))
+
+
+func _refit_camera_for_hud() -> void:
+	if scene3d == null or ui == null:
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var sz: Vector2 = vp.get_visible_rect().size
+	if sz.x < 10.0 or sz.y < 10.0:
+		return
+	var hh: Vector2 = ui.measure_hud_heights()
+	scene3d.resize(sz.x, sz.y, hh.x, hh.y, float(ui.safe_margins["left"]), float(ui.safe_margins["right"]))
 
 
 func _reset_fx_state() -> void:
@@ -1355,15 +1372,73 @@ func _save_shot(dir_path: String, fname: String) -> void:
 		print("[capture] saved ", out_p, " (", img.get_width(), "x", img.get_height(), ")")
 
 
+func _setup_demo_game_board(touch_mode: bool = false) -> void:
+	speed_setting = 1.0
+	set_low_perf(false, false)
+	ui.ui_mode = "touch" if touch_mode else "key"
+	start_new_game(BlConst.DIFF_NORMAL, null, 42)
+	for pt in [[1,1,1],[1,2,1],[1,3,2],[2,1,1],[2,3,1],[4,4,3],[4,5,3],[5,4,3],[5,5,3],[7,2,2],[7,3,1],[7,4,1]]:
+		game.grid.set_cell(pt[0], pt[1], pt[2])
+	game.score = 1280
+	fx["score_shown"] = 1280
+	game.turn_count = 6
+	game.select_piece(0)
+	game.set_cursor(6, 6)
+	_sync_all_ui()
+	sync_scene_now()
+
+
+func _resize_capture_window(sz: Vector2i) -> void:
+	var win: Window = get_window()
+	win.size = sz
+	for _i in range(3):
+		await get_tree().process_frame
+	_on_viewport_resized()
+	for _j in range(2):
+		await get_tree().process_frame
+
+
 func _run_capture_sequence() -> void:
 	DirAccess.make_dir_recursive_absolute(cli_capture_dir)
-	var win: Window = get_window()
-	if cli_portrait:
-		win.size = Vector2i(1080, 1920)
+
+	if cli_portrait_mode == "phone":
+		await _resize_capture_window(Vector2i(1080, 2400))
+		ui.ui_mode = "touch"
+		show_screen("title")
+		await _save_shot(cli_capture_dir, "title_portrait_phone.png")
+
+		show_screen("custom")
+		await _save_shot(cli_capture_dir, "custom_portrait_phone.png")
+
+		open_guide()
+		await _save_shot(cli_capture_dir, "guide_portrait_phone.png")
+		close_guide()
+
+		_setup_demo_game_board(true)
 		_on_viewport_resized()
+		await _save_shot(cli_capture_dir, "game_portrait_phone.png")
+
+		open_pause_modal()
+		await _save_shot(cli_capture_dir, "modal_portrait_phone.png")
+		get_tree().quit(0)
+		return
+
+	if cli_portrait_mode == "phone_small":
+		await _resize_capture_window(Vector2i(720, 1600))
+		ui.ui_mode = "touch"
+		show_screen("title")
+		await _save_shot(cli_capture_dir, "title_portrait_small.png")
+
+		_setup_demo_game_board(true)
+		_on_viewport_resized()
+		await _save_shot(cli_capture_dir, "game_portrait_small.png")
+		get_tree().quit(0)
+		return
+
+	if cli_portrait_mode == "1" or cli_portrait_mode == "true":
+		await _resize_capture_window(Vector2i(1080, 1920))
 		speed_setting = 1.0
 		start_new_game(BlConst.DIFF_NORMAL, null, 42)
-		# Populate sample board + pick piece so floating piece & ghost are visible
 		game.grid.set_cell(2, 2, BlConst.CELL_BLOCK)
 		game.grid.set_cell(2, 3, BlConst.CELL_BLOCK)
 		game.grid.set_cell(2, 4, BlConst.CELL_BOMB)
@@ -1374,14 +1449,22 @@ func _run_capture_sequence() -> void:
 		game.select_piece(0)
 		game.set_cursor(6, 3)
 		_sync_all_ui()
+		_on_viewport_resized()
 		sync_scene_now()
 		await _save_shot(cli_capture_dir, "game_portrait.png")
 		get_tree().quit(0)
 		return
 
+	if cli_landscape_mode == "phone":
+		await _resize_capture_window(Vector2i(2400, 1080))
+		_setup_demo_game_board(true)
+		_on_viewport_resized()
+		await _save_shot(cli_capture_dir, "game_landscape_phone.png")
+		get_tree().quit(0)
+		return
+
 	# Landscape 1920x1080 sequence: title, game, custom, guide, gameover, lowperf
-	win.size = Vector2i(1920, 1080)
-	_on_viewport_resized()
+	await _resize_capture_window(Vector2i(1920, 1080))
 
 	# 1. Title
 	show_screen("title")
@@ -1405,6 +1488,7 @@ func _run_capture_sequence() -> void:
 	game.set_cursor(6, 6)
 	scene3d.spawn_fx_demo(2, 6, false, float(fx["time_ms"]))
 	_sync_all_ui()
+	_on_viewport_resized()
 	sync_scene_now()
 	await _save_shot(cli_capture_dir, "game_landscape.png")
 

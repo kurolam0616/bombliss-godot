@@ -1,4 +1,4 @@
-build/linux/Bombliss.x86_64 b'\x7fELF' 0x3e x86_64 GDPC@ 74797756
-build/linux-arm64/Bombliss.aarch64 b'\x7fELF' 0xb7 aarch64 GDPC@ 68411004
-build/windows/Bombliss.exe b'MZ' b'PE\x00\x00' 0x8664 x86_64 GDPC@ 110524812
-build/android/Bombliss.apk 27830908 GDPC@ 27799876
+build/linux/Bombliss.x86_64 b'\x7fELF' 0x3e x86_64 GDPC@ 74812956
+build/linux-arm64/Bombliss.aarch64 b'\x7fELF' 0xb7 aarch64 GDPC@ 68426204
+build/windows/Bombliss.exe b'MZ' b'PE\x00\x00' 0x8664 x86_64 GDPC@ 110540012
+build/android/Bombliss.apk 27847292 GDPC@ 27815060

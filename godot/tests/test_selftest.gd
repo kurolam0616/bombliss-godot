@@ -85,7 +85,7 @@ func _run() -> void:
 
 	var def_cust: BlPieces.CustomConfig = BlPieces.default_custom_config()
 	ok(def_cust.selected_pieces.size() == 38 and def_cust.bomb_piece_interval == 8, "05_custom_default_38")
-	ok(BlConst.VERSION == "1.0.0" and BlConst.ALL_BOMB_INTERVAL == 8, "06_version_and_constants")
+	ok(BlConst.VERSION == "1.1.0" and BlConst.ALL_BOMB_INTERVAL == 8, "06_version_and_constants")
 
 	# 7-12: Blast offsets & names
 	ok(BlBlast.blast_offsets(1).size() == 5 and BlBlast.blast_type_name(1) == "Cross", "07_blast_1_cross_5")
@@ -504,6 +504,127 @@ func _run() -> void:
 	main.cancel_drag_ui()
 	var fv_after: bool = main.get_drag_info()["floatVisible"]
 	ok(fv_drag and not fv_after, "72_cancel_hides_float_piece")
+
+	# 73-77: v1.1.0 Portrait phone + Font legibility + Safe area checks
+	# 73: handheld orientation = 6 (Sensor)
+	var orient_setting: int = int(ProjectSettings.get_setting("display/window/handheld/orientation", -1))
+	var proj_txt: String = FileAccess.get_file_as_string("res://project.godot")
+	ok(orient_setting == 6 and proj_txt.contains("window/handheld/orientation=6"), "73_handheld_orientation_sensor", "orient=%d" % orient_setting)
+
+	# 74: Portrait phone 1080x2400 (logical 1920x4267) layout: board, HUD, tray non-overlapping
+	main.ui.clear_safe_area_override()
+	main.ui.ui_mode = "touch"
+	main.start_new_game(BlConst.DIFF_NORMAL, null, 103)
+	main.game.select_piece(0)
+	main.ui.update_viewport_layout(1920.0, 4267.0)
+	main._sync_all_ui()
+	await _frames(2)
+	var hh_pp: Vector2 = main.ui.measure_hud_heights()
+	main.scene3d.resize(1920.0, 4267.0, hh_pp.x, hh_pp.y)
+	var lay_pp: Dictionary = main.scene3d.get_layout()
+	var top_rect_pp := [0.0, 0.0, 1920.0, hh_pp.x]
+	var bot_rect_pp := [0.0, 4267.0 - hh_pp.y, 1920.0, hh_pp.y]
+	var pp_ok: bool = (
+		lay_pp["orient"] == "portrait"
+		and _rect_in_vp(lay_pp["board"], 1920.0, 4267.0)
+		and _rect_in_vp(lay_pp["tray"], 1920.0, 4267.0)
+		and not _rect_overlap(lay_pp["board"], lay_pp["tray"])
+		and not _rect_overlap(top_rect_pp, lay_pp["board"])
+		and not _rect_overlap(top_rect_pp, lay_pp["tray"])
+		and not _rect_overlap(bot_rect_pp, lay_pp["board"])
+		and not _rect_overlap(bot_rect_pp, lay_pp["tray"])
+		and float(lay_pp["board"][2]) >= 1920.0 * 0.85
+	)
+	ok(pp_ok, "74_portrait_phone_1080x2400_layout", "hh=%s board=%s tray=%s" % [str(hh_pp), str(lay_pp["board"]), str(lay_pp["tray"])])
+
+	# 75: Portrait phone 1080x2400 font effective physical px >= 14 across all screens
+	var phys_ratio: float = 1080.0 / 1920.0
+	var min_pp_phys: float = 9999.0
+	var worst_pp: String = ""
+	var pp_screens := ["title", "custom", "guide", "game", "pause", "gameover"]
+	for sc_name in pp_screens:
+		if sc_name == "guide":
+			main.open_guide()
+		elif sc_name == "game":
+			main.start_new_game(BlConst.DIFF_NORMAL, null, 104)
+			main.fx["onboarding"] = true
+			main.fx["chain_big"] = "CHAIN x2"
+			main.fx["chain_sub"] = "WAVE 1/2"
+			main.fx["chain_hold_until"] = float(main.fx["time_ms"]) + 5000.0
+			main.ui.show_toast()
+		elif sc_name == "pause":
+			main.open_pause_modal()
+			main.ui.ask_destructive("restart")
+		elif sc_name == "gameover":
+			main.ui.hide_confirm_bar()
+			main.game.state = BlConst.STATE_GAME_OVER
+			main.open_gameover_modal()
+		else:
+			main.show_screen(sc_name)
+		main.ui.update_viewport_layout(1920.0, 4267.0)
+		main._sync_all_ui()
+		await _frames(1)
+		for entry in main.ui.collect_visible_font_sizes():
+			var eff_px: float = float(entry["size"]) * phys_ratio
+			if eff_px < min_pp_phys:
+				min_pp_phys = eff_px
+				worst_pp = "%s:%s(%s)=%d->%.1fpx" % [sc_name, str(entry["type"]), str(entry["text"]), int(entry["size"]), eff_px]
+	main.ui.hide_toast()
+	ok(min_pp_phys >= 14.0, "75_portrait_phone_font_min_px", "min=%.2fpx (%s)" % [min_pp_phys, worst_pp])
+
+	# 76: Landscape 1920x1080 minimum font size >= 16 across all screens
+	var min_ls_fs: int = 9999
+	var worst_ls: String = ""
+	for sc_name in pp_screens:
+		if sc_name == "guide":
+			main.open_guide()
+		elif sc_name == "game":
+			main.start_new_game(BlConst.DIFF_NORMAL, null, 105)
+			main.fx["onboarding"] = true
+			main.fx["chain_big"] = "CHAIN x2"
+			main.fx["chain_sub"] = "WAVE 1/2"
+			main.fx["chain_hold_until"] = float(main.fx["time_ms"]) + 5000.0
+			main.ui.show_toast()
+		elif sc_name == "pause":
+			main.open_pause_modal()
+			main.ui.ask_destructive("restart")
+		elif sc_name == "gameover":
+			main.ui.hide_confirm_bar()
+			main.game.state = BlConst.STATE_GAME_OVER
+			main.open_gameover_modal()
+		else:
+			main.show_screen(sc_name)
+		main.ui.update_viewport_layout(1920.0, 1080.0)
+		main._sync_all_ui()
+		await _frames(1)
+		for entry in main.ui.collect_visible_font_sizes():
+			var fsz: int = int(entry["size"])
+			if fsz < min_ls_fs:
+				min_ls_fs = fsz
+				worst_ls = "%s:%s(%s)=%d" % [sc_name, str(entry["type"]), str(entry["text"]), fsz]
+	main.ui.hide_toast()
+	ok(min_ls_fs >= 16, "76_landscape_font_min_px", "min=%d (%s)" % [min_ls_fs, worst_ls])
+
+	# 77: Safe area margin injection (e.g. top 96px cutout, bottom 64px gesture bar on 1080x2400)
+	main.start_new_game(BlConst.DIFF_NORMAL, null, 106)
+	main.ui.set_safe_area_override(Rect2i(0, 96, 1080, 2240), Vector2i(1080, 2400))
+	main.ui.update_viewport_layout(1920.0, 4267.0)
+	await _frames(2)
+	var expected_top_logical: float = 96.0 * (4267.0 / 2400.0)
+	var expected_bot_logical: float = 64.0 * (4267.0 / 2400.0)
+	var hh_sa: Vector2 = main.ui.measure_hud_heights()
+	main.scene3d.resize(1920.0, 4267.0, hh_sa.x, hh_sa.y)
+	var lay_sa: Dictionary = main.scene3d.get_layout()
+	var sa_applied: bool = (
+		main.ui.hud_top_bar.offset_top >= expected_top_logical - 1.0
+		and absf(main.ui.hud_bot_bar.offset_bottom) >= expected_bot_logical - 1.0
+		and float(lay_sa["board"][1]) >= hh_sa.x
+		and (float(lay_sa["tray"][1]) + float(lay_sa["tray"][3])) <= (4267.0 - hh_sa.y)
+	)
+	main.ui.clear_safe_area_override()
+	main.ui.update_viewport_layout(1920.0, 1080.0)
+	var desktop_zero: bool = float(main.ui.safe_margins["top"]) == 0.0 and float(main.ui.safe_margins["bottom"]) == 0.0
+	ok(sa_applied and desktop_zero, "77_safe_area_margin", "top_off=%.1f bot_off=%.1f hh=%s board_y=%s" % [main.ui.hud_top_bar.offset_top, main.ui.hud_bot_bar.offset_bottom, str(hh_sa), str(lay_sa["board"][1])])
 
 	print("SELFTEST %d/%d (fails=%d)" % [checks - fails, checks, fails])
 	quit(0 if fails == 0 else 1)

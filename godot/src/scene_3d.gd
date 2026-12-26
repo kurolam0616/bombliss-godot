@@ -1194,7 +1194,7 @@ func _project_corners_rect(corners: Array) -> Array:
 	]
 
 
-func fit_camera(hud_top_px: float, hud_bottom_px: float) -> void:
+func fit_camera(hud_top_px: float, hud_bottom_px: float, safe_left_px: float = 0.0, safe_right_px: float = 0.0) -> void:
 	var vw: float = maxf(200.0, viewport_w)
 	var vh: float = maxf(200.0, viewport_h)
 	var aspect: float = vw / vh
@@ -1207,8 +1207,8 @@ func fit_camera(hud_top_px: float, hud_bottom_px: float) -> void:
 	var top_safe: float = maxf(hud_top_px if hud_top_px > 0.0 else (110.0 if orient == "portrait" else 76.0), vh * 0.06)
 	var bot_safe: float = maxf(hud_bottom_px if hud_bottom_px > 0.0 else (96.0 if orient == "portrait" else 68.0), vh * 0.058)
 	var side_margin: float = maxf(10.0, vw * 0.032) if orient == "portrait" else maxf(28.0, vw * 0.052)
-	var safe_l: float = side_margin
-	var safe_r: float = vw - side_margin
+	var safe_l: float = maxf(side_margin, safe_left_px + 8.0)
+	var safe_r: float = vw - maxf(side_margin, safe_right_px + 8.0)
 	var safe_t: float = top_safe + 6.0
 	var safe_b: float = vh - bot_safe - 6.0
 	var safe_w: float = maxf(100.0, safe_r - safe_l)
@@ -1367,10 +1367,10 @@ func fit_camera(hud_top_px: float, hud_bottom_px: float) -> void:
 	}
 
 
-func resize(w: float, h: float, hud_top_px: float, hud_bottom_px: float) -> void:
+func resize(w: float, h: float, hud_top_px: float, hud_bottom_px: float, safe_left_px: float = 0.0, safe_right_px: float = 0.0) -> void:
 	viewport_w = maxf(1.0, w)
 	viewport_h = maxf(1.0, h)
-	fit_camera(hud_top_px, hud_bottom_px)
+	fit_camera(hud_top_px, hud_bottom_px, safe_left_px, safe_right_px)
 
 
 func set_orbit(yaw_deg: float, pitch_deg: float, hud_top_px: float, hud_bottom_px: float) -> void:

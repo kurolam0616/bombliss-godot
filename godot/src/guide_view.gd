@@ -8,30 +8,45 @@ var i18n: BlI18n = null
 var font_reg: Font = null
 var font_bold: Font = null
 
+var card_style: StyleBoxFlat = null
+var root_vbox: VBoxContainer = null
+var header_hbox: HBoxContainer = null
 var title_label: Label = null
 var close_top_btn: Button = null
 var close_bot_btn: Button = null
 var scroll: ScrollContainer = null
 var sections_vbox: VBoxContainer = null
+var section_panels: Array[PanelContainer] = []
+var section_styles: Array[StyleBoxFlat] = []
 var section_rows: Array[BoxContainer] = []
+var section_txt_boxes: Array[VBoxContainer] = []
 var section_titles: Array[Label] = []
 var section_bodies: Array[Label] = []
 var diagram_widgets: Array[Control] = []
 var is_portrait_layout: bool = false
+var ui_scale: float = 1.0
 
 
 class GuideDiagram extends Control:
+	const BASE_W := 280.0
+	const BASE_H := 128.0
 	var sec_idx: int = 1
 	var i18n_ref: BlI18n = null
 	var font_b: Font = null
+	var diag_scale: float = 1.0
 
 	func _init(p_idx: int, p_i18n: BlI18n, p_font: Font) -> void:
 		sec_idx = p_idx
 		i18n_ref = p_i18n
 		font_b = p_font
-		custom_minimum_size = Vector2(280, 128)
+		custom_minimum_size = Vector2(BASE_W, BASE_H)
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func set_diag_scale(sc: float) -> void:
+		diag_scale = maxf(1.0, sc)
+		custom_minimum_size = Vector2(round(BASE_W * diag_scale), round(BASE_H * diag_scale))
+		queue_redraw()
 
 	func _draw_mini_grid(origin: Vector2, rows: int, cols: int, cell_sz: float, gap: float, cells: Dictionary) -> Vector2:
 		var total_w: float = float(cols) * cell_sz + float(cols - 1) * gap + 8.0
@@ -71,10 +86,17 @@ class GuideDiagram extends Control:
 		draw_colored_polygon(PackedVector2Array([p1, p1 - dir * 7.0 + perp * 4.5, p1 - dir * 7.0 - perp * 4.5]), col)
 
 	func _draw() -> void:
-		var w: float = size.x
-		var h: float = size.y
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.055, 0.135, 0.85), true)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.32, 0.35, 0.58, 0.45), false, 1.0)
+		var sx: float = size.x / BASE_W if size.x > 1.0 else diag_scale
+		var sy: float = size.y / BASE_H if size.y > 1.0 else diag_scale
+		var sc: float = minf(sx, sy)
+		var ox: float = (size.x - BASE_W * sc) * 0.5
+		var oy: float = (size.y - BASE_H * sc) * 0.5
+		draw_set_transform(Vector2(ox, oy), 0.0, Vector2(sc, sc))
+
+		var w: float = BASE_W
+		var h: float = BASE_H
+		draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.05, 0.055, 0.135, 0.85), true)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.32, 0.35, 0.58, 0.45), false, 1.0)
 
 		if sec_idx == 1:
 			# 10x10 mini board with filled golden row
@@ -217,6 +239,11 @@ class GuideDiagram extends Control:
 						draw_rect(Rect2(Vector2(cx, y_rows[ri] - 1.0), Vector2(tw, 21.0)), Color(0.45, 0.50, 0.78), false, 1.2)
 						draw_string(font_b, Vector2(cx + 6.0, y_rows[ri] + 14.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, BlConst.COL_FG)
 						cx += tw + 5.0
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _s(v: float) -> int:
+	return maxi(1, int(round(v * ui_scale)))
 
 
 func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
@@ -224,7 +251,7 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 	font_reg = p_font_reg
 	font_bold = p_font_bold
 
-	var card_style := StyleBoxFlat.new()
+	card_style = StyleBoxFlat.new()
 	card_style.bg_color = Color(0.065, 0.070, 0.18, 0.97)
 	card_style.border_color = Color(0.45, 0.52, 0.82, 0.55)
 	card_style.set_border_width_all(2)
@@ -235,20 +262,20 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 	card_style.content_margin_bottom = 18
 	add_theme_stylebox_override("panel", card_style)
 
-	var root_vbox := VBoxContainer.new()
+	root_vbox = VBoxContainer.new()
 	root_vbox.add_theme_constant_override("separation", 12)
 	add_child(root_vbox)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
-	root_vbox.add_child(header)
+	header_hbox = HBoxContainer.new()
+	header_hbox.add_theme_constant_override("separation", 12)
+	root_vbox.add_child(header_hbox)
 
 	title_label = Label.new()
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.add_theme_font_override("font", font_bold)
 	title_label.add_theme_font_size_override("font_size", 30)
 	title_label.add_theme_color_override("font_color", BlConst.COL_GOLD)
-	header.add_child(title_label)
+	header_hbox.add_child(title_label)
 
 	close_top_btn = Button.new()
 	close_top_btn.text = "×"
@@ -256,12 +283,13 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 	close_top_btn.add_theme_font_override("font", font_bold)
 	close_top_btn.add_theme_font_size_override("font_size", 24)
 	close_top_btn.pressed.connect(func(): closed.emit())
-	header.add_child(close_top_btn)
+	header_hbox.add_child(close_top_btn)
 
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	root_vbox.add_child(scroll)
 
 	sections_vbox = VBoxContainer.new()
@@ -269,13 +297,17 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 	sections_vbox.add_theme_constant_override("separation", 12)
 	scroll.add_child(sections_vbox)
 
+	section_panels = []
+	section_styles = []
 	section_rows = []
+	section_txt_boxes = []
 	section_titles = []
 	section_bodies = []
 	diagram_widgets = []
 
 	for idx in range(1, 10):
 		var sec_panel := PanelContainer.new()
+		sec_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var sp_style := StyleBoxFlat.new()
 		sp_style.bg_color = Color(0.09, 0.095, 0.24, 0.90)
 		sp_style.border_color = Color(0.35, 0.40, 0.65, 0.35)
@@ -287,9 +319,12 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 		sp_style.content_margin_bottom = 12
 		sec_panel.add_theme_stylebox_override("panel", sp_style)
 		sections_vbox.add_child(sec_panel)
+		section_panels.append(sec_panel)
+		section_styles.append(sp_style)
 
 		var row := BoxContainer.new()
 		row.vertical = false
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_constant_override("separation", 16)
 		sec_panel.add_child(row)
 		section_rows.append(row)
@@ -302,8 +337,10 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 		txt_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		txt_box.add_theme_constant_override("separation", 6)
 		row.add_child(txt_box)
+		section_txt_boxes.append(txt_box)
 
 		var st := Label.new()
+		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		st.add_theme_font_override("font", font_bold)
 		st.add_theme_font_size_override("font_size", 20)
 		st.add_theme_color_override("font_color", Color(0.62, 0.78, 1.0))
@@ -312,6 +349,7 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 		section_titles.append(st)
 
 		var sb := Label.new()
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.add_theme_font_override("font", font_reg)
 		sb.add_theme_font_size_override("font_size", 17)
 		sb.add_theme_color_override("font_color", BlConst.COL_FG)
@@ -331,14 +369,60 @@ func setup(p_i18n: BlI18n, p_font_reg: Font, p_font_bold: Font) -> void:
 	footer.add_child(close_bot_btn)
 
 	apply_lang()
+	set_layout(false, 1.0)
 
 
 func set_portrait(p_portrait: bool) -> void:
-	if is_portrait_layout == p_portrait:
-		return
+	set_layout(p_portrait, ui_scale)
+
+
+func set_layout(p_portrait: bool, p_scale: float) -> void:
 	is_portrait_layout = p_portrait
-	for row in section_rows:
-		row.vertical = p_portrait
+	ui_scale = maxf(1.0, p_scale)
+
+	if card_style != null:
+		card_style.set_border_width_all(_s(2.0))
+		card_style.set_corner_radius_all(_s(18.0))
+		var pad_h: int = _s(16.0 if p_portrait else 24.0)
+		var pad_v: int = _s(16.0 if p_portrait else 18.0)
+		card_style.content_margin_left = pad_h
+		card_style.content_margin_right = pad_h
+		card_style.content_margin_top = pad_v
+		card_style.content_margin_bottom = pad_v
+
+	if root_vbox != null:
+		root_vbox.add_theme_constant_override("separation", _s(12.0))
+	if header_hbox != null:
+		header_hbox.add_theme_constant_override("separation", _s(12.0))
+	if sections_vbox != null:
+		sections_vbox.add_theme_constant_override("separation", _s(12.0))
+
+	if title_label != null:
+		title_label.add_theme_font_size_override("font_size", _s(30.0))
+	if close_top_btn != null:
+		close_top_btn.custom_minimum_size = Vector2(_s(48.0), _s(48.0))
+		close_top_btn.add_theme_font_size_override("font_size", _s(24.0))
+	if close_bot_btn != null:
+		close_bot_btn.custom_minimum_size = Vector2(_s(200.0), _s(48.0))
+		close_bot_btn.add_theme_font_size_override("font_size", _s(18.0))
+
+	var diag_sc: float = clampf(ui_scale * 0.88, 1.0, 2.35) if p_portrait else 1.0
+	for i in range(section_rows.size()):
+		section_rows[i].vertical = p_portrait
+		section_rows[i].add_theme_constant_override("separation", _s(14.0 if p_portrait else 16.0))
+		section_txt_boxes[i].add_theme_constant_override("separation", _s(6.0))
+		section_titles[i].add_theme_font_size_override("font_size", _s(20.0))
+		section_bodies[i].add_theme_font_size_override("font_size", _s(17.0))
+		var sp_style: StyleBoxFlat = section_styles[i]
+		sp_style.set_border_width_all(_s(1.0))
+		sp_style.set_corner_radius_all(_s(12.0))
+		sp_style.content_margin_left = _s(14.0)
+		sp_style.content_margin_right = _s(14.0)
+		sp_style.content_margin_top = _s(12.0)
+		sp_style.content_margin_bottom = _s(12.0)
+		var dg: GuideDiagram = diagram_widgets[i] as GuideDiagram
+		if dg != null:
+			dg.set_diag_scale(diag_sc)
 
 
 func apply_lang() -> void:

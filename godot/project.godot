@@ -7,7 +7,7 @@ config_version=5
 
 config/name="1010! Bombliss 3D"
 config/description="1010! Bombliss 3D — Godot 4.7 native remake with canon rules, 4 languages, and 3D board"
-config/version="1.0.0"
+config/version="1.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.png"
@@ -23,7 +23,7 @@ window/size/window_height_override=720
 window/size/resizable=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=4
+window/handheld/orientation=6
 
 [gui]
 

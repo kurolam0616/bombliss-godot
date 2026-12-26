@@ -1,4 +1,3 @@
 font Bombliss-Bold.otf: covered 570/570, missing=0
 font Bombliss-Regular.otf: covered 570/570, missing=0
 FONT COVERAGE OK (0 missing)
-

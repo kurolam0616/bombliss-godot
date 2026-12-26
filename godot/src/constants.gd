@@ -1,7 +1,7 @@
 class_name BlConst
 extends RefCounted
 
-const VERSION := "1.0.0"
+const VERSION := "1.1.0"
 const BOARD_ROWS := 10
 const BOARD_COLS := 10
 

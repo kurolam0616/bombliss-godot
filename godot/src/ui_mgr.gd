@@ -23,9 +23,12 @@ signal custom_start_requested(cfg: BlPieces.CustomConfig)
 signal custom_back_requested
 signal custom_changed(cfg: BlPieces.CustomConfig)
 signal toast_dismiss_requested
+signal hud_layout_changed
 
 const FONT_REG_PATH := "res://assets/fonts/Bombliss-Regular.otf"
 const FONT_BOLD_PATH := "res://assets/fonts/Bombliss-Bold.otf"
+const PORTRAIT_DESIGN_WIDTH := 720.0
+const PORTRAIT_SCALE_MAX := 3.2
 
 var i18n: BlI18n = null
 var font_reg: Font = null
@@ -36,17 +39,25 @@ var app_theme: Theme = null
 var ui_root: Control = null
 var vignette_rect: Control = null
 var chain_panel: PanelContainer = null
+var chain_vbox: VBoxContainer = null
 var chain_big_lbl: Label = null
 var chain_sub_lbl: Label = null
 
 # In-Game HUD
 var hud_root: Control = null
 var hud_top_bar: PanelContainer = null
+var hud_top_box: BoxContainer = null
+var hud_left_flow: HFlowContainer = null
+var hud_diff_pill: PanelContainer = null
 var hud_diff_lbl: Label = null
+var hud_score_wrap: HBoxContainer = null
 var hud_score_caption: Label = null
 var hud_score_lbl: Label = null
 var hud_best_lbl: Label = null
 var hud_turn_lbl: Label = null
+var hud_right_box: HBoxContainer = null
+var hud_bomb_pill: PanelContainer = null
+var hud_bomb_hb: HBoxContainer = null
 var hud_bomb_ring: Control = null
 var hud_bomb_lbl: Label = null
 var hud_sound_btn: Button = null
@@ -55,9 +66,10 @@ var hud_pause_btn: Button = null
 var hud_quit_btn: Button = null
 
 var hud_bot_bar: VBoxContainer = null
-var onboard_box: HBoxContainer = null
+var onboard_box: HFlowContainer = null
 var ob_chips: Array[PanelContainer] = []
 var ob_labels: Array[Label] = []
+var hud_hint_panel: PanelContainer = null
 var hud_hint_rtl: RichTextLabel = null
 var hud_actions_box: HBoxContainer = null
 var btn_place: Button = null
@@ -65,18 +77,28 @@ var btn_cancel: Button = null
 
 # Title Screen
 var title_overlay: ColorRect = null
+var title_center: CenterContainer = null
 var title_card: PanelContainer = null
+var title_vbox: VBoxContainer = null
+var title_logo_lbl: Label = null
+var title_sub_lbl: Label = null
+var title_chips_flow: HFlowContainer = null
 var title_sound_btn: Button = null
 var title_bgm_btn: Button = null
 var title_perf_btn: Button = null
+var title_lang_bar: HFlowContainer = null
 var title_lang_lbl: Label = null
 var title_lang_btns: Dictionary = {}
+var title_diff_vbox: VBoxContainer = null
 var diff_btns: Dictionary = {}
+var diff_hbs: Dictionary = {}
 var diff_name_lbls: Dictionary = {}
 var diff_desc_lbls: Dictionary = {}
 var diff_best_lbls: Dictionary = {}
 var btn_start: Button = null
 var btn_guide: Button = null
+var title_how_hb: HBoxContainer = null
+var how_panels: Array[PanelContainer] = []
 var how_tags: Array[Label] = []
 var how_texts: Array[Label] = []
 var title_hint_lbl: Label = null
@@ -84,16 +106,22 @@ var focused_diff: String = BlConst.DIFF_NORMAL
 
 # Custom Screen
 var custom_overlay: ColorRect = null
+var custom_center: CenterContainer = null
 var custom_card: PanelContainer = null
+var custom_vbox: VBoxContainer = null
 var custom_title_lbl: Label = null
 var custom_pieces_lbl: Label = null
 var custom_pieces_hint_lbl: Label = null
 var custom_groups_box: HFlowContainer = null
+var custom_detail_panel: PanelContainer = null
 var custom_detail_box: HFlowContainer = null
 var custom_bombs_lbl: Label = null
+var custom_bomb_row: HBoxContainer = null
 var custom_bomb_btns: Array[Button] = []
 var custom_interval_lbl: Label = null
+var custom_interval_row: HBoxContainer = null
 var custom_interval_btns: Array[Button] = []
+var custom_act_row: HBoxContainer = null
 var custom_start_btn: Button = null
 var custom_back_btn: Button = null
 var custom_cfg: BlPieces.CustomConfig = null
@@ -101,11 +129,14 @@ var custom_focus_group: int = 0
 
 # Guide Screen
 var guide_overlay: ColorRect = null
+var guide_margin: MarginContainer = null
 var guide_view: BlGuideView = null
 
 # Modal Overlay (Pause / Game Over / Quit confirm)
 var modal_overlay: ColorRect = null
+var modal_center: CenterContainer = null
 var modal_card: PanelContainer = null
+var modal_vbox: VBoxContainer = null
 var modal_title_lbl: Label = null
 var modal_badge_lbl: Label = null
 var modal_score_lbl: Label = null
@@ -117,26 +148,43 @@ var modal_perf_btn: Button = null
 var modal_lang_btns: Dictionary = {}
 var modal_actions_box: VBoxContainer = null
 var modal_action_btns: Array[Button] = []
+var modal_action_kinds: Array[String] = []
 var modal_action_fns: Array[Callable] = []
 var modal_focus_idx: int = 0
 var confirm_box: PanelContainer = null
+var confirm_vbox: VBoxContainer = null
 var confirm_msg_lbl: Label = null
+var confirm_hbox: HBoxContainer = null
 var confirm_no_btn: Button = null
 var confirm_yes_btn: Button = null
 var pending_destructive: String = ""
 
 # Low-perf Toast
 var toast_panel: PanelContainer = null
+var toast_hbox: HBoxContainer = null
 var toast_lbl: Label = null
 var toast_close_btn: Button = null
 
-# Visual FX state
+# Visual FX & Layout state
 var vignette_alpha: float = 0.0
 var bomb_ring_progress: float = 0.0
 var bomb_ring_ready: bool = false
 var is_portrait: bool = false
+var ui_scale: float = 1.0
+var last_vp_size: Vector2 = Vector2(1920.0, 1080.0)
 var ui_mode: String = "key"
 var current_screen: String = "title"
+
+# Cached chip states so re-styling on resize keeps exact colors
+var _last_muted: bool = false
+var _last_bgm_on: bool = true
+var _last_low_perf: bool = false
+var _hud_layout_queued: bool = false
+
+# Safe-area state (logical viewport px) + injectable override for headless tests
+var safe_area_override: Rect2i = Rect2i(0, 0, 0, 0)
+var safe_area_override_window_size: Vector2i = Vector2i.ZERO
+var safe_margins: Dictionary = {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
 
 
 class VignetteControl extends Control:
@@ -161,12 +209,13 @@ class BombRingControl extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
 		var r: float = minf(size.x, size.y) * 0.40
-		draw_arc(c, r, 0.0, TAU, 28, Color(0.32, 0.35, 0.56, 0.7), 3.2, true)
+		var stroke: float = maxf(3.0, r * 0.28)
+		draw_arc(c, r, 0.0, TAU, 28, Color(0.32, 0.35, 0.56, 0.7), stroke * 0.9, true)
 		var col: Color = BlConst.COL_GOLD if is_ready else BlConst.COL_ACC
 		if is_ready:
-			draw_arc(c, r, 0.0, TAU, 28, col, 3.6, true)
+			draw_arc(c, r, 0.0, TAU, 28, col, stroke, true)
 		elif progress > 0.001:
-			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(progress, 0.0, 1.0), 28, col, 3.6, true)
+			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(progress, 0.0, 1.0), 28, col, stroke, true)
 		draw_circle(c, r * 0.35, col)
 
 
@@ -177,6 +226,15 @@ func setup(p_i18n: BlI18n) -> void:
 	_build_theme()
 	_build_all_ui()
 	apply_lang()
+	update_viewport_layout(1920.0, 1080.0)
+
+
+func _s(v: float) -> int:
+	return maxi(1, int(round(v * ui_scale)))
+
+
+func _fs(base_px: float) -> int:
+	return maxi(16, int(round(base_px * ui_scale)))
 
 
 func _load_fonts() -> void:
@@ -204,6 +262,10 @@ func _style_box(bg: Color, border: Color = Color(0, 0, 0, 0), bw: int = 0, radiu
 	return sb
 
 
+func _style_box_scaled(bg: Color, border: Color = Color(0, 0, 0, 0), bw: float = 0.0, radius: float = 10.0, pad_h: float = 12.0, pad_v: float = 8.0) -> StyleBoxFlat:
+	return _style_box(bg, border, _s(bw) if bw > 0.0 else 0, _s(radius) if radius > 0.0 else 0, _s(pad_h), _s(pad_v))
+
+
 func _build_theme() -> void:
 	app_theme = Theme.new()
 	app_theme.default_font = font_reg
@@ -220,11 +282,12 @@ func _build_theme() -> void:
 	app_theme.set_stylebox("disabled", "Button", _style_box(Color(0.08, 0.08, 0.18, 0.60), Color(0.28, 0.30, 0.45, 0.3), 1, 10, 12, 8))
 
 
-func _style_btn(btn: Button, bg: Color, border: Color, text_col: Color, radius: int = 12, bw: int = 2) -> void:
-	btn.add_theme_stylebox_override("normal", _style_box(bg, border, bw, radius, 14, 8))
-	btn.add_theme_stylebox_override("hover", _style_box(bg.lightened(0.12), border.lightened(0.15), bw, radius, 14, 8))
-	btn.add_theme_stylebox_override("pressed", _style_box(bg.darkened(0.08), BlConst.COL_GOLD, bw, radius, 14, 8))
-	btn.add_theme_stylebox_override("focus", _style_box(bg.lightened(0.08), BlConst.COL_GOLD, bw, radius, 14, 8))
+func _style_btn(btn: Button, bg: Color, border: Color, text_col: Color, radius: float = 12.0, bw: float = 2.0, pad_h: float = 14.0, pad_v: float = 8.0) -> void:
+	btn.add_theme_stylebox_override("normal", _style_box_scaled(bg, border, bw, radius, pad_h, pad_v))
+	btn.add_theme_stylebox_override("hover", _style_box_scaled(bg.lightened(0.12), border.lightened(0.15), bw, radius, pad_h, pad_v))
+	btn.add_theme_stylebox_override("pressed", _style_box_scaled(bg.darkened(0.08), BlConst.COL_GOLD, bw, radius, pad_h, pad_v))
+	btn.add_theme_stylebox_override("focus", _style_box_scaled(bg.lightened(0.08), BlConst.COL_GOLD, bw, radius, pad_h, pad_v))
+	btn.add_theme_stylebox_override("disabled", _style_box_scaled(Color(0.08, 0.08, 0.18, 0.60), Color(0.28, 0.30, 0.45, 0.3), 1.0, radius, pad_h, pad_v))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -252,6 +315,19 @@ func _build_all_ui() -> void:
 	_build_toast()
 
 
+func _notify_hud_resized() -> void:
+	if _hud_layout_queued:
+		return
+	_hud_layout_queued = true
+	_emit_hud_layout_changed.call_deferred()
+
+
+func _emit_hud_layout_changed() -> void:
+	_hud_layout_queued = false
+	_update_toast_position()
+	hud_layout_changed.emit()
+
+
 func _build_hud() -> void:
 	hud_root = Control.new()
 	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -264,104 +340,107 @@ func _build_hud() -> void:
 	hud_top_bar.anchor_left = 0.0; hud_top_bar.anchor_right = 1.0
 	hud_top_bar.anchor_top = 0.0; hud_top_bar.anchor_bottom = 0.0
 	hud_top_bar.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.045, 0.12, 0.88), Color(0.28, 0.32, 0.56, 0.35), 1, 0, 16, 10))
+	hud_top_bar.resized.connect(_notify_hud_resized)
 	hud_root.add_child(hud_top_bar)
 
-	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 12)
-	hud_top_bar.add_child(top_hbox)
+	hud_top_box = BoxContainer.new()
+	hud_top_box.vertical = false
+	hud_top_box.add_theme_constant_override("separation", 12)
+	hud_top_bar.add_child(hud_top_box)
 
-	var left_flow := HFlowContainer.new()
-	left_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_flow.add_theme_constant_override("h_separation", 12)
-	left_flow.add_theme_constant_override("v_separation", 6)
-	top_hbox.add_child(left_flow)
+	hud_left_flow = HFlowContainer.new()
+	hud_left_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_left_flow.add_theme_constant_override("h_separation", 12)
+	hud_left_flow.add_theme_constant_override("v_separation", 6)
+	hud_top_box.add_child(hud_left_flow)
 
-	var diff_pill := PanelContainer.new()
-	diff_pill.add_theme_stylebox_override("panel", _style_box(Color(0.14, 0.14, 0.33, 0.95), BlConst.COL_ACC, 2, 16, 12, 5))
+	hud_diff_pill = PanelContainer.new()
+	hud_diff_pill.add_theme_stylebox_override("panel", _style_box(Color(0.14, 0.14, 0.33, 0.95), BlConst.COL_ACC, 2, 16, 12, 5))
 	hud_diff_lbl = Label.new()
 	hud_diff_lbl.add_theme_font_override("font", font_bold)
-	hud_diff_lbl.add_theme_font_size_override("font_size", 16)
+	hud_diff_lbl.add_theme_font_size_override("font_size", 17)
 	hud_diff_lbl.add_theme_color_override("font_color", BlConst.COL_ACC)
-	diff_pill.add_child(hud_diff_lbl)
-	left_flow.add_child(diff_pill)
+	hud_diff_pill.add_child(hud_diff_lbl)
+	hud_left_flow.add_child(hud_diff_pill)
 
-	var score_wrap := HBoxContainer.new()
-	score_wrap.add_theme_constant_override("separation", 8)
+	hud_score_wrap = HBoxContainer.new()
+	hud_score_wrap.add_theme_constant_override("separation", 8)
 	hud_score_caption = Label.new()
 	hud_score_caption.add_theme_font_override("font", font_bold)
-	hud_score_caption.add_theme_font_size_override("font_size", 15)
+	hud_score_caption.add_theme_font_size_override("font_size", 16)
 	hud_score_caption.add_theme_color_override("font_color", BlConst.COL_DIM)
 	hud_score_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	score_wrap.add_child(hud_score_caption)
+	hud_score_wrap.add_child(hud_score_caption)
 
 	hud_score_lbl = Label.new()
 	hud_score_lbl.text = "0"
 	hud_score_lbl.add_theme_font_override("font", font_bold)
 	hud_score_lbl.add_theme_font_size_override("font_size", 28)
 	hud_score_lbl.add_theme_color_override("font_color", Color.WHITE)
-	score_wrap.add_child(hud_score_lbl)
-	left_flow.add_child(score_wrap)
+	hud_score_wrap.add_child(hud_score_lbl)
+	hud_left_flow.add_child(hud_score_wrap)
 
 	hud_best_lbl = Label.new()
 	hud_best_lbl.add_theme_font_override("font", font_bold)
-	hud_best_lbl.add_theme_font_size_override("font_size", 16)
+	hud_best_lbl.add_theme_font_size_override("font_size", 17)
 	hud_best_lbl.add_theme_color_override("font_color", BlConst.COL_GOLD)
 	hud_best_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	left_flow.add_child(hud_best_lbl)
+	hud_left_flow.add_child(hud_best_lbl)
 
 	hud_turn_lbl = Label.new()
 	hud_turn_lbl.add_theme_font_override("font", font_reg)
-	hud_turn_lbl.add_theme_font_size_override("font_size", 16)
+	hud_turn_lbl.add_theme_font_size_override("font_size", 17)
 	hud_turn_lbl.add_theme_color_override("font_color", BlConst.COL_DIM)
 	hud_turn_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	left_flow.add_child(hud_turn_lbl)
+	hud_left_flow.add_child(hud_turn_lbl)
 
-	var right_box := HBoxContainer.new()
-	right_box.add_theme_constant_override("separation", 8)
-	top_hbox.add_child(right_box)
+	hud_right_box = HBoxContainer.new()
+	hud_right_box.add_theme_constant_override("separation", 8)
+	hud_top_box.add_child(hud_right_box)
 
-	var bomb_pill := PanelContainer.new()
-	bomb_pill.add_theme_stylebox_override("panel", _style_box(Color(0.09, 0.10, 0.24, 0.92), Color(0.35, 0.38, 0.62, 0.55), 1, 16, 10, 4))
-	var bomb_hb := HBoxContainer.new()
-	bomb_hb.add_theme_constant_override("separation", 6)
+	hud_bomb_pill = PanelContainer.new()
+	hud_bomb_pill.add_theme_stylebox_override("panel", _style_box(Color(0.09, 0.10, 0.24, 0.92), Color(0.35, 0.38, 0.62, 0.55), 1, 16, 10, 4))
+	hud_bomb_hb = HBoxContainer.new()
+	hud_bomb_hb.add_theme_constant_override("separation", 6)
 	hud_bomb_ring = BombRingControl.new()
-	bomb_hb.add_child(hud_bomb_ring)
+	hud_bomb_hb.add_child(hud_bomb_ring)
 	hud_bomb_lbl = Label.new()
 	hud_bomb_lbl.text = "8"
 	hud_bomb_lbl.add_theme_font_override("font", font_bold)
-	hud_bomb_lbl.add_theme_font_size_override("font_size", 16)
+	hud_bomb_lbl.add_theme_font_size_override("font_size", 17)
 	hud_bomb_lbl.add_theme_color_override("font_color", BlConst.COL_GOLD)
-	bomb_hb.add_child(hud_bomb_lbl)
-	bomb_pill.add_child(bomb_hb)
-	right_box.add_child(bomb_pill)
+	hud_bomb_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_bomb_hb.add_child(hud_bomb_lbl)
+	hud_bomb_pill.add_child(hud_bomb_hb)
+	hud_right_box.add_child(hud_bomb_pill)
 
 	hud_perf_btn = Button.new()
 	hud_perf_btn.custom_minimum_size = Vector2(48, 46)
 	hud_perf_btn.add_theme_font_override("font", font_bold)
-	hud_perf_btn.add_theme_font_size_override("font_size", 14)
+	hud_perf_btn.add_theme_font_size_override("font_size", 16)
 	hud_perf_btn.pressed.connect(func(): toggle_perf_requested.emit())
-	right_box.add_child(hud_perf_btn)
+	hud_right_box.add_child(hud_perf_btn)
 
 	hud_sound_btn = Button.new()
 	hud_sound_btn.custom_minimum_size = Vector2(48, 46)
 	hud_sound_btn.add_theme_font_override("font", font_bold)
-	hud_sound_btn.add_theme_font_size_override("font_size", 14)
+	hud_sound_btn.add_theme_font_size_override("font_size", 16)
 	hud_sound_btn.pressed.connect(func(): toggle_sound_requested.emit())
-	right_box.add_child(hud_sound_btn)
+	hud_right_box.add_child(hud_sound_btn)
 
 	hud_pause_btn = Button.new()
 	hud_pause_btn.custom_minimum_size = Vector2(56, 46)
 	hud_pause_btn.add_theme_font_override("font", font_bold)
-	hud_pause_btn.add_theme_font_size_override("font_size", 15)
+	hud_pause_btn.add_theme_font_size_override("font_size", 16)
 	hud_pause_btn.pressed.connect(func(): pause_requested.emit())
-	right_box.add_child(hud_pause_btn)
+	hud_right_box.add_child(hud_pause_btn)
 
 	hud_quit_btn = Button.new()
 	hud_quit_btn.custom_minimum_size = Vector2(56, 46)
 	hud_quit_btn.add_theme_font_override("font", font_bold)
-	hud_quit_btn.add_theme_font_size_override("font_size", 15)
+	hud_quit_btn.add_theme_font_size_override("font_size", 16)
 	hud_quit_btn.pressed.connect(func(): quit_game_requested.emit())
-	right_box.add_child(hud_quit_btn)
+	hud_right_box.add_child(hud_quit_btn)
 
 	# Bottom HUD bar
 	hud_bot_bar = VBoxContainer.new()
@@ -373,11 +452,13 @@ func _build_hud() -> void:
 	hud_bot_bar.offset_right = -16
 	hud_bot_bar.add_theme_constant_override("separation", 6)
 	hud_bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_bot_bar.resized.connect(_notify_hud_resized)
 	hud_root.add_child(hud_bot_bar)
 
-	onboard_box = HBoxContainer.new()
-	onboard_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	onboard_box.add_theme_constant_override("separation", 10)
+	onboard_box = HFlowContainer.new()
+	onboard_box.alignment = FlowContainer.ALIGNMENT_CENTER
+	onboard_box.add_theme_constant_override("h_separation", 10)
+	onboard_box.add_theme_constant_override("v_separation", 6)
 	onboard_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_bot_bar.add_child(onboard_box)
 	for _i in range(3):
@@ -386,29 +467,29 @@ func _build_hud() -> void:
 		chip.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.11, 0.26, 0.88), Color(0.4, 0.45, 0.72, 0.55), 1, 14, 12, 4))
 		var lbl := Label.new()
 		lbl.add_theme_font_override("font", font_bold)
-		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_font_size_override("font_size", 16)
 		chip.add_child(lbl)
 		onboard_box.add_child(chip)
 		ob_chips.append(chip)
 		ob_labels.append(lbl)
 
-	var hint_panel := PanelContainer.new()
-	hint_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_panel.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.055, 0.14, 0.78), Color(0.32, 0.35, 0.55, 0.35), 1, 12, 16, 5))
+	hud_hint_panel = PanelContainer.new()
+	hud_hint_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hud_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_hint_panel.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.055, 0.14, 0.78), Color(0.32, 0.35, 0.55, 0.35), 1, 12, 16, 5))
 	hud_hint_rtl = RichTextLabel.new()
 	hud_hint_rtl.bbcode_enabled = true
 	hud_hint_rtl.fit_content = true
 	hud_hint_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud_hint_rtl.custom_minimum_size = Vector2(560, 22)
+	hud_hint_rtl.custom_minimum_size = Vector2(680, 24)
 	hud_hint_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_hint_rtl.add_theme_font_override("normal_font", font_reg)
 	hud_hint_rtl.add_theme_font_override("bold_font", font_bold)
-	hud_hint_rtl.add_theme_font_size_override("normal_font_size", 15)
-	hud_hint_rtl.add_theme_font_size_override("bold_font_size", 15)
+	hud_hint_rtl.add_theme_font_size_override("normal_font_size", 18)
+	hud_hint_rtl.add_theme_font_size_override("bold_font_size", 18)
 	hud_hint_rtl.add_theme_color_override("default_color", BlConst.COL_FG)
-	hint_panel.add_child(hud_hint_rtl)
-	hud_bot_bar.add_child(hint_panel)
+	hud_hint_panel.add_child(hud_hint_rtl)
+	hud_bot_bar.add_child(hud_hint_panel)
 
 	hud_actions_box = HBoxContainer.new()
 	hud_actions_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -416,17 +497,17 @@ func _build_hud() -> void:
 	hud_bot_bar.add_child(hud_actions_box)
 
 	btn_place = Button.new()
-	btn_place.custom_minimum_size = Vector2(140, 48)
+	btn_place.custom_minimum_size = Vector2(150, 48)
 	btn_place.add_theme_font_override("font", font_bold)
-	btn_place.add_theme_font_size_override("font_size", 17)
+	btn_place.add_theme_font_size_override("font_size", 18)
 	_style_btn(btn_place, Color(0.14, 0.42, 0.28, 0.95), Color(0.32, 0.90, 0.58), Color.WHITE, 12, 2)
 	btn_place.pressed.connect(func(): place_or_skip_pressed.emit())
 	hud_actions_box.add_child(btn_place)
 
 	btn_cancel = Button.new()
-	btn_cancel.custom_minimum_size = Vector2(140, 48)
+	btn_cancel.custom_minimum_size = Vector2(150, 48)
 	btn_cancel.add_theme_font_override("font", font_bold)
-	btn_cancel.add_theme_font_size_override("font_size", 17)
+	btn_cancel.add_theme_font_size_override("font_size", 18)
 	_style_btn(btn_cancel, Color(0.28, 0.14, 0.18, 0.95), BlConst.COL_ACC, Color.WHITE, 12, 2)
 	btn_cancel.pressed.connect(func(): cancel_or_pause_pressed.emit())
 	hud_actions_box.add_child(btn_cancel)
@@ -443,24 +524,24 @@ func _build_chain_banner() -> void:
 	chain_panel.add_theme_stylebox_override("panel", _style_box(Color(0.03, 0.03, 0.10, 0.85), Color(1.0, 0.77, 0.36, 0.85), 2, 14, 24, 10))
 	ui_root.add_child(chain_panel)
 
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chain_panel.add_child(vb)
+	chain_vbox = VBoxContainer.new()
+	chain_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	chain_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chain_panel.add_child(chain_vbox)
 
 	chain_big_lbl = Label.new()
 	chain_big_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chain_big_lbl.add_theme_font_override("font", font_bold)
 	chain_big_lbl.add_theme_font_size_override("font_size", 34)
 	chain_big_lbl.add_theme_color_override("font_color", BlConst.COL_GOLD)
-	vb.add_child(chain_big_lbl)
+	chain_vbox.add_child(chain_big_lbl)
 
 	chain_sub_lbl = Label.new()
 	chain_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chain_sub_lbl.add_theme_font_override("font", font_bold)
-	chain_sub_lbl.add_theme_font_size_override("font_size", 17)
+	chain_sub_lbl.add_theme_font_size_override("font_size", 18)
 	chain_sub_lbl.add_theme_color_override("font_color", BlConst.COL_ACC)
-	vb.add_child(chain_sub_lbl)
+	chain_vbox.add_child(chain_sub_lbl)
 
 
 func _build_title_screen() -> void:
@@ -469,73 +550,75 @@ func _build_title_screen() -> void:
 	title_overlay.color = Color(0.03, 0.035, 0.09, 0.58)
 	ui_root.add_child(title_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	title_overlay.add_child(center)
+	title_center = CenterContainer.new()
+	title_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_overlay.add_child(title_center)
 
 	title_card = PanelContainer.new()
-	title_card.custom_minimum_size = Vector2(560, 0)
-	title_card.add_theme_stylebox_override("panel", _style_box(Color(0.055, 0.060, 0.165, 0.93), Color(0.45, 0.52, 0.85, 0.45), 2, 20, 28, 22))
-	center.add_child(title_card)
+	title_card.custom_minimum_size = Vector2(640, 0)
+	title_card.add_theme_stylebox_override("panel", _style_box(Color(0.055, 0.060, 0.165, 0.93), Color(0.45, 0.52, 0.85, 0.45), 2, 20, 26, 20))
+	title_center.add_child(title_card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	title_card.add_child(vb)
+	title_vbox = VBoxContainer.new()
+	title_vbox.add_theme_constant_override("separation", 9)
+	title_card.add_child(title_vbox)
 
-	var logo := Label.new()
-	logo.text = "1010!"
-	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	logo.add_theme_font_override("font", font_bold)
-	logo.add_theme_font_size_override("font_size", 58)
-	logo.add_theme_color_override("font_color", Color.WHITE)
-	vb.add_child(logo)
+	title_logo_lbl = Label.new()
+	title_logo_lbl.text = "1010!"
+	title_logo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_logo_lbl.add_theme_font_override("font", font_bold)
+	title_logo_lbl.add_theme_font_size_override("font_size", 52)
+	title_logo_lbl.add_theme_color_override("font_color", Color.WHITE)
+	title_vbox.add_child(title_logo_lbl)
 
-	var sub := Label.new()
-	sub.text = "BOMBLISS"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", font_bold)
-	sub.add_theme_font_size_override("font_size", 24)
-	sub.add_theme_color_override("font_color", BlConst.COL_ACC)
-	vb.add_child(sub)
+	title_sub_lbl = Label.new()
+	title_sub_lbl.text = "BOMBLISS"
+	title_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_sub_lbl.add_theme_font_override("font", font_bold)
+	title_sub_lbl.add_theme_font_size_override("font_size", 24)
+	title_sub_lbl.add_theme_color_override("font_color", BlConst.COL_ACC)
+	title_vbox.add_child(title_sub_lbl)
 
-	var chips := HFlowContainer.new()
-	chips.alignment = FlowContainer.ALIGNMENT_CENTER
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 6)
-	vb.add_child(chips)
+	title_chips_flow = HFlowContainer.new()
+	title_chips_flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	title_chips_flow.add_theme_constant_override("h_separation", 8)
+	title_chips_flow.add_theme_constant_override("v_separation", 6)
+	title_vbox.add_child(title_chips_flow)
 
 	title_sound_btn = Button.new()
 	title_sound_btn.custom_minimum_size = Vector2(44, 44)
 	title_sound_btn.add_theme_font_override("font", font_bold)
-	title_sound_btn.add_theme_font_size_override("font_size", 14)
+	title_sound_btn.add_theme_font_size_override("font_size", 17)
 	title_sound_btn.pressed.connect(func(): toggle_sound_requested.emit())
-	chips.add_child(title_sound_btn)
+	title_chips_flow.add_child(title_sound_btn)
 
 	title_bgm_btn = Button.new()
 	title_bgm_btn.custom_minimum_size = Vector2(44, 44)
 	title_bgm_btn.add_theme_font_override("font", font_bold)
-	title_bgm_btn.add_theme_font_size_override("font_size", 14)
+	title_bgm_btn.add_theme_font_size_override("font_size", 17)
 	title_bgm_btn.pressed.connect(func(): toggle_bgm_requested.emit())
-	chips.add_child(title_bgm_btn)
+	title_chips_flow.add_child(title_bgm_btn)
 
 	title_perf_btn = Button.new()
 	title_perf_btn.custom_minimum_size = Vector2(44, 44)
 	title_perf_btn.add_theme_font_override("font", font_bold)
-	title_perf_btn.add_theme_font_size_override("font_size", 14)
+	title_perf_btn.add_theme_font_size_override("font_size", 17)
 	title_perf_btn.pressed.connect(func(): toggle_perf_requested.emit())
-	chips.add_child(title_perf_btn)
+	title_chips_flow.add_child(title_perf_btn)
 
 	# Language pills bar
-	var lang_bar := HBoxContainer.new()
-	lang_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	lang_bar.add_theme_constant_override("separation", 6)
-	vb.add_child(lang_bar)
+	title_lang_bar = HFlowContainer.new()
+	title_lang_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	title_lang_bar.add_theme_constant_override("h_separation", 6)
+	title_lang_bar.add_theme_constant_override("v_separation", 6)
+	title_vbox.add_child(title_lang_bar)
 
 	title_lang_lbl = Label.new()
+	title_lang_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_lang_lbl.add_theme_font_override("font", font_bold)
-	title_lang_lbl.add_theme_font_size_override("font_size", 14)
+	title_lang_lbl.add_theme_font_size_override("font_size", 16)
 	title_lang_lbl.add_theme_color_override("font_color", BlConst.COL_DIM)
-	lang_bar.add_child(title_lang_lbl)
+	title_lang_bar.add_child(title_lang_lbl)
 
 	var lang_key_map := {
 		"zh-Hant": "lang.zhHant",
@@ -545,24 +628,26 @@ func _build_title_screen() -> void:
 	}
 	for code in BlI18n.SUPPORTED_LANGS:
 		var lb := Button.new()
-		lb.custom_minimum_size = Vector2(56, 36)
+		lb.custom_minimum_size = Vector2(60, 38)
 		lb.add_theme_font_override("font", font_bold)
-		lb.add_theme_font_size_override("font_size", 14)
+		lb.add_theme_font_size_override("font_size", 16)
 		lb.set_meta("lang_key", lang_key_map[code])
 		var captured_code: String = code
 		lb.pressed.connect(func(): lang_selected.emit(captured_code))
-		lang_bar.add_child(lb)
+		title_lang_bar.add_child(lb)
 		title_lang_btns[code] = lb
 
 	# Difficulty list
-	var diff_vbox := VBoxContainer.new()
-	diff_vbox.add_theme_constant_override("separation", 8)
-	vb.add_child(diff_vbox)
+	title_diff_vbox = VBoxContainer.new()
+	title_diff_vbox.add_theme_constant_override("separation", 8)
+	title_vbox.add_child(title_diff_vbox)
 
 	for d in BlConst.ALL_DIFFICULTIES:
 		var db := Button.new()
-		db.custom_minimum_size = Vector2(0, 62)
+		db.custom_minimum_size = Vector2(0, 74)
 		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		db.add_theme_font_override("font", font_bold)
+		db.add_theme_font_size_override("font_size", 16)
 		var captured_d: String = d
 		db.pressed.connect(func():
 			if focused_diff == captured_d:
@@ -574,32 +659,35 @@ func _build_title_screen() -> void:
 				focused_diff = captured_d
 				_refresh_diff_highlights()
 		)
-		diff_vbox.add_child(db)
+		title_diff_vbox.add_child(db)
 		diff_btns[d] = db
 
 		var hb := HBoxContainer.new()
 		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
 		hb.offset_left = 14; hb.offset_right = -14
 		hb.offset_top = 6; hb.offset_bottom = -6
+		hb.add_theme_constant_override("separation", 8)
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		db.add_child(hb)
+		diff_hbs[d] = hb
 
 		var txt_vb := VBoxContainer.new()
 		txt_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		txt_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		txt_vb.add_theme_constant_override("separation", 2)
 		txt_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(txt_vb)
 
 		var dn := Label.new()
 		dn.add_theme_font_override("font", font_bold)
-		dn.add_theme_font_size_override("font_size", 18)
+		dn.add_theme_font_size_override("font_size", 19)
 		dn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		txt_vb.add_child(dn)
 		diff_name_lbls[d] = dn
 
 		var dd := Label.new()
 		dd.add_theme_font_override("font", font_reg)
-		dd.add_theme_font_size_override("font_size", 13)
+		dd.add_theme_font_size_override("font_size", 16)
 		dd.add_theme_color_override("font_color", BlConst.COL_DIM)
 		dd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dd.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -608,7 +696,7 @@ func _build_title_screen() -> void:
 
 		var best_l := Label.new()
 		best_l.add_theme_font_override("font", font_bold)
-		best_l.add_theme_font_size_override("font_size", 15)
+		best_l.add_theme_font_size_override("font_size", 16)
 		best_l.add_theme_color_override("font_color", BlConst.COL_GOLD)
 		best_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		best_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -626,20 +714,21 @@ func _build_title_screen() -> void:
 		else:
 			start_game_requested.emit(focused_diff)
 	)
-	vb.add_child(btn_start)
+	title_vbox.add_child(btn_start)
 
 	btn_guide = Button.new()
 	btn_guide.custom_minimum_size = Vector2(0, 46)
 	btn_guide.add_theme_font_override("font", font_bold)
-	btn_guide.add_theme_font_size_override("font_size", 17)
+	btn_guide.add_theme_font_size_override("font_size", 18)
 	_style_btn(btn_guide, Color(0.12, 0.16, 0.36, 0.95), Color(0.48, 0.62, 0.95), Color(0.85, 0.92, 1.0), 12, 2)
 	btn_guide.pressed.connect(func(): open_guide_requested.emit())
-	vb.add_child(btn_guide)
+	title_vbox.add_child(btn_guide)
 
 	# 3-step how strip
-	var how_hb := HBoxContainer.new()
-	how_hb.add_theme_constant_override("separation", 8)
-	vb.add_child(how_hb)
+	title_how_hb = HBoxContainer.new()
+	title_how_hb.add_theme_constant_override("separation", 8)
+	title_vbox.add_child(title_how_hb)
+	how_panels = []
 	how_tags = []
 	how_texts = []
 	for _hi in range(3):
@@ -647,30 +736,33 @@ func _build_title_screen() -> void:
 		hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hp.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.09, 0.22, 0.85), Color(0.30, 0.34, 0.55, 0.35), 1, 10, 8, 6))
 		var hvb := VBoxContainer.new()
+		hvb.add_theme_constant_override("separation", 2)
 		var ht := Label.new()
 		ht.add_theme_font_override("font", font_bold)
-		ht.add_theme_font_size_override("font_size", 14)
+		ht.add_theme_font_size_override("font_size", 16)
 		ht.add_theme_color_override("font_color", BlConst.COL_GOLD)
 		ht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var hx := Label.new()
 		hx.add_theme_font_override("font", font_reg)
-		hx.add_theme_font_size_override("font_size", 12)
+		hx.add_theme_font_size_override("font_size", 16)
 		hx.add_theme_color_override("font_color", BlConst.COL_DIM)
 		hx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hvb.add_child(ht)
 		hvb.add_child(hx)
 		hp.add_child(hvb)
-		how_hb.add_child(hp)
+		title_how_hb.add_child(hp)
+		how_panels.append(hp)
 		how_tags.append(ht)
 		how_texts.append(hx)
 
 	title_hint_lbl = Label.new()
 	title_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_hint_lbl.add_theme_font_override("font", font_reg)
-	title_hint_lbl.add_theme_font_size_override("font_size", 13)
+	title_hint_lbl.add_theme_font_size_override("font_size", 16)
 	title_hint_lbl.add_theme_color_override("font_color", BlConst.COL_DIM)
-	vb.add_child(title_hint_lbl)
+	title_vbox.add_child(title_hint_lbl)
 
 	_refresh_diff_highlights()
 
@@ -682,103 +774,106 @@ func _build_custom_screen() -> void:
 	custom_overlay.visible = false
 	ui_root.add_child(custom_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	custom_overlay.add_child(center)
+	custom_center = CenterContainer.new()
+	custom_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	custom_overlay.add_child(custom_center)
 
 	custom_card = PanelContainer.new()
-	custom_card.custom_minimum_size = Vector2(740, 0)
+	custom_card.custom_minimum_size = Vector2(860, 0)
 	custom_card.add_theme_stylebox_override("panel", _style_box(Color(0.06, 0.065, 0.175, 0.96), Color(0.45, 0.52, 0.85, 0.5), 2, 18, 24, 20))
-	center.add_child(custom_card)
+	custom_center.add_child(custom_card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	custom_card.add_child(vb)
+	custom_vbox = VBoxContainer.new()
+	custom_vbox.add_theme_constant_override("separation", 10)
+	custom_card.add_child(custom_vbox)
 
 	custom_title_lbl = Label.new()
 	custom_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	custom_title_lbl.add_theme_font_override("font", font_bold)
 	custom_title_lbl.add_theme_font_size_override("font_size", 28)
 	custom_title_lbl.add_theme_color_override("font_color", BlConst.COL_GOLD)
-	vb.add_child(custom_title_lbl)
+	custom_vbox.add_child(custom_title_lbl)
 
 	custom_pieces_lbl = Label.new()
 	custom_pieces_lbl.add_theme_font_override("font", font_bold)
-	custom_pieces_lbl.add_theme_font_size_override("font_size", 16)
+	custom_pieces_lbl.add_theme_font_size_override("font_size", 17)
 	custom_pieces_lbl.add_theme_color_override("font_color", Color(0.65, 0.80, 1.0))
-	vb.add_child(custom_pieces_lbl)
+	custom_vbox.add_child(custom_pieces_lbl)
 
 	custom_pieces_hint_lbl = Label.new()
+	custom_pieces_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	custom_pieces_hint_lbl.add_theme_font_override("font", font_reg)
-	custom_pieces_hint_lbl.add_theme_font_size_override("font_size", 13)
+	custom_pieces_hint_lbl.add_theme_font_size_override("font_size", 16)
 	custom_pieces_hint_lbl.add_theme_color_override("font_color", BlConst.COL_DIM)
-	vb.add_child(custom_pieces_hint_lbl)
+	custom_vbox.add_child(custom_pieces_hint_lbl)
 
 	custom_groups_box = HFlowContainer.new()
 	custom_groups_box.add_theme_constant_override("h_separation", 8)
 	custom_groups_box.add_theme_constant_override("v_separation", 8)
-	vb.add_child(custom_groups_box)
+	custom_vbox.add_child(custom_groups_box)
 
-	var detail_panel := PanelContainer.new()
-	detail_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.09, 0.22, 0.85), Color(0.32, 0.36, 0.60, 0.4), 1, 10, 10, 8))
+	custom_detail_panel = PanelContainer.new()
+	custom_detail_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.09, 0.22, 0.85), Color(0.32, 0.36, 0.60, 0.4), 1, 10, 10, 8))
 	custom_detail_box = HFlowContainer.new()
 	custom_detail_box.add_theme_constant_override("h_separation", 6)
 	custom_detail_box.add_theme_constant_override("v_separation", 6)
-	detail_panel.add_child(custom_detail_box)
-	vb.add_child(detail_panel)
+	custom_detail_panel.add_child(custom_detail_box)
+	custom_vbox.add_child(custom_detail_panel)
 
 	custom_bombs_lbl = Label.new()
 	custom_bombs_lbl.add_theme_font_override("font", font_bold)
-	custom_bombs_lbl.add_theme_font_size_override("font_size", 16)
+	custom_bombs_lbl.add_theme_font_size_override("font_size", 17)
 	custom_bombs_lbl.add_theme_color_override("font_color", Color(0.65, 0.80, 1.0))
-	vb.add_child(custom_bombs_lbl)
+	custom_vbox.add_child(custom_bombs_lbl)
 
-	var b_row := HBoxContainer.new()
-	b_row.add_theme_constant_override("separation", 10)
-	vb.add_child(b_row)
+	custom_bomb_row = HBoxContainer.new()
+	custom_bomb_row.add_theme_constant_override("separation", 10)
+	custom_vbox.add_child(custom_bomb_row)
 	custom_bomb_btns = []
 	for bv in [0, 1, 2]:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(84, 44)
+		btn.custom_minimum_size = Vector2(88, 44)
 		btn.set_meta("val", bv)
 		btn.add_theme_font_override("font", font_bold)
+		btn.add_theme_font_size_override("font_size", 17)
 		var cap_bv: int = bv
 		btn.pressed.connect(func():
 			custom_cfg.bombs_per_piece = cap_bv
 			custom_changed.emit(custom_cfg)
 			render_custom_ui()
 		)
-		b_row.add_child(btn)
+		custom_bomb_row.add_child(btn)
 		custom_bomb_btns.append(btn)
 
 	custom_interval_lbl = Label.new()
 	custom_interval_lbl.add_theme_font_override("font", font_bold)
-	custom_interval_lbl.add_theme_font_size_override("font_size", 16)
+	custom_interval_lbl.add_theme_font_size_override("font_size", 17)
 	custom_interval_lbl.add_theme_color_override("font_color", Color(0.65, 0.80, 1.0))
-	vb.add_child(custom_interval_lbl)
+	custom_vbox.add_child(custom_interval_lbl)
 
-	var iv_row := HBoxContainer.new()
-	iv_row.add_theme_constant_override("separation", 10)
-	vb.add_child(iv_row)
+	custom_interval_row = HBoxContainer.new()
+	custom_interval_row.add_theme_constant_override("separation", 10)
+	custom_vbox.add_child(custom_interval_row)
 	custom_interval_btns = []
 	for iv in BlConst.CUSTOM_BOMB_INTERVAL_OPTIONS:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(78, 44)
+		btn.custom_minimum_size = Vector2(82, 44)
 		btn.set_meta("val", iv)
 		btn.add_theme_font_override("font", font_bold)
+		btn.add_theme_font_size_override("font_size", 17)
 		var cap_iv: int = iv
 		btn.pressed.connect(func():
 			custom_cfg.bomb_piece_interval = cap_iv
 			custom_changed.emit(custom_cfg)
 			render_custom_ui()
 		)
-		iv_row.add_child(btn)
+		custom_interval_row.add_child(btn)
 		custom_interval_btns.append(btn)
 
-	var act_row := HBoxContainer.new()
-	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	act_row.add_theme_constant_override("separation", 16)
-	vb.add_child(act_row)
+	custom_act_row = HBoxContainer.new()
+	custom_act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	custom_act_row.add_theme_constant_override("separation", 16)
+	custom_vbox.add_child(custom_act_row)
 
 	custom_start_btn = Button.new()
 	custom_start_btn.custom_minimum_size = Vector2(180, 48)
@@ -786,14 +881,14 @@ func _build_custom_screen() -> void:
 	custom_start_btn.add_theme_font_size_override("font_size", 18)
 	_style_btn(custom_start_btn, Color(0.85, 0.34, 0.16, 1.0), Color(1.0, 0.62, 0.35), Color.WHITE, 12, 2)
 	custom_start_btn.pressed.connect(func(): custom_start_requested.emit(custom_cfg))
-	act_row.add_child(custom_start_btn)
+	custom_act_row.add_child(custom_start_btn)
 
 	custom_back_btn = Button.new()
 	custom_back_btn.custom_minimum_size = Vector2(160, 48)
 	custom_back_btn.add_theme_font_override("font", font_bold)
 	custom_back_btn.add_theme_font_size_override("font_size", 18)
 	custom_back_btn.pressed.connect(func(): custom_back_requested.emit())
-	act_row.add_child(custom_back_btn)
+	custom_act_row.add_child(custom_back_btn)
 
 
 func _build_guide_screen() -> void:
@@ -803,18 +898,18 @@ func _build_guide_screen() -> void:
 	guide_overlay.visible = false
 	ui_root.add_child(guide_overlay)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 60)
-	margin.add_theme_constant_override("margin_right", 60)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", 36)
-	guide_overlay.add_child(margin)
+	guide_margin = MarginContainer.new()
+	guide_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	guide_margin.add_theme_constant_override("margin_left", 60)
+	guide_margin.add_theme_constant_override("margin_right", 60)
+	guide_margin.add_theme_constant_override("margin_top", 36)
+	guide_margin.add_theme_constant_override("margin_bottom", 36)
+	guide_overlay.add_child(guide_margin)
 
 	guide_view = BlGuideView.new()
 	guide_view.setup(i18n, font_reg, font_bold)
 	guide_view.closed.connect(func(): close_guide_requested.emit())
-	margin.add_child(guide_view)
+	guide_margin.add_child(guide_view)
 
 
 func _build_modal_overlay() -> void:
@@ -824,81 +919,81 @@ func _build_modal_overlay() -> void:
 	modal_overlay.visible = false
 	ui_root.add_child(modal_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	modal_overlay.add_child(center)
+	modal_center = CenterContainer.new()
+	modal_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal_overlay.add_child(modal_center)
 
 	modal_card = PanelContainer.new()
-	modal_card.custom_minimum_size = Vector2(460, 0)
+	modal_card.custom_minimum_size = Vector2(520, 0)
 	modal_card.add_theme_stylebox_override("panel", _style_box(Color(0.06, 0.065, 0.18, 0.96), Color(0.45, 0.52, 0.85, 0.55), 2, 18, 28, 24))
-	center.add_child(modal_card)
+	modal_center.add_child(modal_card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	modal_card.add_child(vb)
+	modal_vbox = VBoxContainer.new()
+	modal_vbox.add_theme_constant_override("separation", 12)
+	modal_card.add_child(modal_vbox)
 
 	modal_title_lbl = Label.new()
 	modal_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	modal_title_lbl.add_theme_font_override("font", font_bold)
 	modal_title_lbl.add_theme_font_size_override("font_size", 32)
 	modal_title_lbl.add_theme_color_override("font_color", Color.WHITE)
-	vb.add_child(modal_title_lbl)
+	modal_vbox.add_child(modal_title_lbl)
 
 	modal_badge_lbl = Label.new()
 	modal_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	modal_badge_lbl.add_theme_font_override("font", font_bold)
-	modal_badge_lbl.add_theme_font_size_override("font_size", 18)
+	modal_badge_lbl.add_theme_font_size_override("font_size", 19)
 	modal_badge_lbl.add_theme_color_override("font_color", BlConst.COL_GOLD)
-	vb.add_child(modal_badge_lbl)
+	modal_vbox.add_child(modal_badge_lbl)
 
 	modal_score_lbl = Label.new()
 	modal_score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	modal_score_lbl.add_theme_font_override("font", font_bold)
 	modal_score_lbl.add_theme_font_size_override("font_size", 26)
 	modal_score_lbl.add_theme_color_override("font_color", BlConst.COL_ACC)
-	vb.add_child(modal_score_lbl)
+	modal_vbox.add_child(modal_score_lbl)
 
 	modal_sub_lbl = Label.new()
 	modal_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	modal_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_sub_lbl.add_theme_font_override("font", font_reg)
-	modal_sub_lbl.add_theme_font_size_override("font_size", 15)
+	modal_sub_lbl.add_theme_font_size_override("font_size", 16)
 	modal_sub_lbl.add_theme_color_override("font_color", BlConst.COL_DIM)
-	vb.add_child(modal_sub_lbl)
+	modal_vbox.add_child(modal_sub_lbl)
 
 	modal_chips_box = HFlowContainer.new()
 	modal_chips_box.alignment = FlowContainer.ALIGNMENT_CENTER
 	modal_chips_box.add_theme_constant_override("h_separation", 8)
 	modal_chips_box.add_theme_constant_override("v_separation", 8)
-	vb.add_child(modal_chips_box)
+	modal_vbox.add_child(modal_chips_box)
 
 	modal_sound_btn = Button.new()
 	modal_sound_btn.custom_minimum_size = Vector2(44, 42)
 	modal_sound_btn.add_theme_font_override("font", font_bold)
-	modal_sound_btn.add_theme_font_size_override("font_size", 14)
+	modal_sound_btn.add_theme_font_size_override("font_size", 16)
 	modal_sound_btn.pressed.connect(func(): toggle_sound_requested.emit())
 	modal_chips_box.add_child(modal_sound_btn)
 
 	modal_bgm_btn = Button.new()
 	modal_bgm_btn.custom_minimum_size = Vector2(44, 42)
 	modal_bgm_btn.add_theme_font_override("font", font_bold)
-	modal_bgm_btn.add_theme_font_size_override("font_size", 14)
+	modal_bgm_btn.add_theme_font_size_override("font_size", 16)
 	modal_bgm_btn.pressed.connect(func(): toggle_bgm_requested.emit())
 	modal_chips_box.add_child(modal_bgm_btn)
 
 	modal_perf_btn = Button.new()
 	modal_perf_btn.custom_minimum_size = Vector2(44, 42)
 	modal_perf_btn.add_theme_font_override("font", font_bold)
-	modal_perf_btn.add_theme_font_size_override("font_size", 14)
+	modal_perf_btn.add_theme_font_size_override("font_size", 16)
 	modal_perf_btn.pressed.connect(func(): toggle_perf_requested.emit())
 	modal_chips_box.add_child(modal_perf_btn)
 
 	var lang_key_map := {"zh-Hant": "lang.zhHant", "zh-Hans": "lang.zhHans", "en": "lang.en", "ja": "lang.ja"}
 	for code in BlI18n.SUPPORTED_LANGS:
 		var lb := Button.new()
-		lb.custom_minimum_size = Vector2(52, 36)
+		lb.custom_minimum_size = Vector2(56, 38)
 		lb.add_theme_font_override("font", font_bold)
-		lb.add_theme_font_size_override("font_size", 13)
+		lb.add_theme_font_size_override("font_size", 16)
 		lb.set_meta("lang_key", lang_key_map[code])
 		var cap_c: String = code
 		lb.pressed.connect(func(): lang_selected.emit(cap_c))
@@ -907,30 +1002,32 @@ func _build_modal_overlay() -> void:
 
 	modal_actions_box = VBoxContainer.new()
 	modal_actions_box.add_theme_constant_override("separation", 10)
-	vb.add_child(modal_actions_box)
+	modal_vbox.add_child(modal_actions_box)
 
 	confirm_box = PanelContainer.new()
 	confirm_box.visible = false
 	confirm_box.add_theme_stylebox_override("panel", _style_box(Color(0.22, 0.08, 0.12, 0.95), Color(1.0, 0.45, 0.45, 0.8), 2, 12, 14, 12))
-	var cvb := VBoxContainer.new()
-	cvb.add_theme_constant_override("separation", 10)
+	confirm_vbox = VBoxContainer.new()
+	confirm_vbox.add_theme_constant_override("separation", 10)
 	confirm_msg_lbl = Label.new()
 	confirm_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	confirm_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_msg_lbl.add_theme_font_override("font", font_bold)
-	confirm_msg_lbl.add_theme_font_size_override("font_size", 16)
-	cvb.add_child(confirm_msg_lbl)
-	var chb := HBoxContainer.new()
-	chb.alignment = BoxContainer.ALIGNMENT_CENTER
-	chb.add_theme_constant_override("separation", 14)
+	confirm_msg_lbl.add_theme_font_size_override("font_size", 17)
+	confirm_vbox.add_child(confirm_msg_lbl)
+	confirm_hbox = HBoxContainer.new()
+	confirm_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	confirm_hbox.add_theme_constant_override("separation", 14)
 	confirm_no_btn = Button.new()
 	confirm_no_btn.custom_minimum_size = Vector2(120, 44)
 	confirm_no_btn.add_theme_font_override("font", font_bold)
+	confirm_no_btn.add_theme_font_size_override("font_size", 17)
 	confirm_no_btn.pressed.connect(func(): hide_confirm_bar())
-	chb.add_child(confirm_no_btn)
+	confirm_hbox.add_child(confirm_no_btn)
 	confirm_yes_btn = Button.new()
 	confirm_yes_btn.custom_minimum_size = Vector2(120, 44)
 	confirm_yes_btn.add_theme_font_override("font", font_bold)
+	confirm_yes_btn.add_theme_font_size_override("font_size", 17)
 	_style_btn(confirm_yes_btn, Color(0.60, 0.14, 0.16, 0.95), Color(1.0, 0.55, 0.55), Color.WHITE, 10, 2)
 	confirm_yes_btn.pressed.connect(func():
 		var kind: String = pending_destructive
@@ -940,10 +1037,10 @@ func _build_modal_overlay() -> void:
 		elif kind == "title":
 			return_title_requested.emit()
 	)
-	chb.add_child(confirm_yes_btn)
-	cvb.add_child(chb)
-	confirm_box.add_child(cvb)
-	vb.add_child(confirm_box)
+	confirm_hbox.add_child(confirm_yes_btn)
+	confirm_vbox.add_child(confirm_hbox)
+	confirm_box.add_child(confirm_vbox)
+	modal_vbox.add_child(confirm_box)
 
 
 func _build_toast() -> void:
@@ -956,72 +1053,361 @@ func _build_toast() -> void:
 	toast_panel.add_theme_stylebox_override("panel", _style_box(Color(0.28, 0.21, 0.07, 0.96), BlConst.COL_GOLD, 2, 14, 16, 8))
 	ui_root.add_child(toast_panel)
 
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 12)
-	toast_panel.add_child(hb)
+	toast_hbox = HBoxContainer.new()
+	toast_hbox.add_theme_constant_override("separation", 12)
+	toast_panel.add_child(toast_hbox)
 
 	toast_lbl = Label.new()
 	toast_lbl.add_theme_font_override("font", font_bold)
-	toast_lbl.add_theme_font_size_override("font_size", 15)
+	toast_lbl.add_theme_font_size_override("font_size", 16)
 	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.58))
-	hb.add_child(toast_lbl)
+	toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_hbox.add_child(toast_lbl)
 
 	toast_close_btn = Button.new()
-	toast_close_btn.custom_minimum_size = Vector2(68, 36)
+	toast_close_btn.custom_minimum_size = Vector2(76, 38)
 	toast_close_btn.add_theme_font_override("font", font_bold)
-	toast_close_btn.add_theme_font_size_override("font_size", 14)
+	toast_close_btn.add_theme_font_size_override("font_size", 16)
 	toast_close_btn.pressed.connect(func(): toast_dismiss_requested.emit())
-	hb.add_child(toast_close_btn)
+	toast_hbox.add_child(toast_close_btn)
+
+
+# ── Safe Area Helpers ──
+
+func set_safe_area_override(safe_rect: Rect2i, win_size: Vector2i = Vector2i.ZERO) -> void:
+	safe_area_override = safe_rect
+	safe_area_override_window_size = win_size
+
+
+func clear_safe_area_override() -> void:
+	safe_area_override = Rect2i(0, 0, 0, 0)
+	safe_area_override_window_size = Vector2i.ZERO
+
+
+static func compute_safe_margins(vp_size: Vector2, safe_rect: Rect2i, win_size: Vector2i) -> Dictionary:
+	if safe_rect.size.x <= 0 or safe_rect.size.y <= 0 or win_size.x <= 0 or win_size.y <= 0:
+		return {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+	var px_l: float = maxf(0.0, float(safe_rect.position.x))
+	var px_t: float = maxf(0.0, float(safe_rect.position.y))
+	var px_r: float = maxf(0.0, float(win_size.x - (safe_rect.position.x + safe_rect.size.x)))
+	var px_b: float = maxf(0.0, float(win_size.y - (safe_rect.position.y + safe_rect.size.y)))
+	var sx: float = vp_size.x / float(win_size.x)
+	var sy: float = vp_size.y / float(win_size.y)
+	return {
+		"top": minf(px_t * sy, vp_size.y * 0.25),
+		"bottom": minf(px_b * sy, vp_size.y * 0.25),
+		"left": minf(px_l * sx, vp_size.x * 0.20),
+		"right": minf(px_r * sx, vp_size.x * 0.20),
+	}
+
+
+func _resolve_safe_margins(vw: float, vh: float) -> Dictionary:
+	var vp_sz := Vector2(maxf(1.0, vw), maxf(1.0, vh))
+	if safe_area_override.size.x > 0 and safe_area_override.size.y > 0:
+		var ws: Vector2i = safe_area_override_window_size
+		if ws.x <= 0 or ws.y <= 0:
+			ws = DisplayServer.window_get_size()
+		if ws.x <= 0 or ws.y <= 0:
+			ws = Vector2i(int(round(vw)), int(round(vh)))
+		return compute_safe_margins(vp_sz, safe_area_override, ws)
+	if not (OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")):
+		return {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+	var sa: Rect2i = DisplayServer.get_display_safe_area()
+	var win_sz: Vector2i = DisplayServer.window_get_size()
+	return compute_safe_margins(vp_sz, sa, win_sz)
+
+
+func _update_toast_position() -> void:
+	if toast_panel == null:
+		return
+	var top_bar_h: float = hud_top_bar.get_combined_minimum_size().y if hud_top_bar != null else float(_s(72.0))
+	if hud_top_bar != null and hud_top_bar.visible and hud_top_bar.size.y > top_bar_h:
+		top_bar_h = hud_top_bar.size.y
+	toast_panel.offset_top = float(safe_margins["top"]) + ceil(top_bar_h) + float(_s(8.0))
 
 
 # ── Layout & Sync ──
 
 func update_viewport_layout(vw: float, vh: float) -> void:
+	last_vp_size = Vector2(maxf(1.0, vw), maxf(1.0, vh))
+	var prev_portrait: bool = is_portrait
+	var prev_scale: float = ui_scale
 	is_portrait = (vw / maxf(1.0, vh)) < 0.95
-	var p_scale: float = clampf(vw / 1080.0, 1.0, 1.65) if is_portrait else 1.0
-	var card_w: float = clampf(vw - 36.0, 320.0, 560.0 * p_scale)
-	title_card.custom_minimum_size.x = card_w
-	custom_card.custom_minimum_size.x = clampf(vw - 36.0, 340.0, 740.0 * p_scale)
-	modal_card.custom_minimum_size.x = clampf(vw - 48.0, 320.0, 480.0 * p_scale)
-	hud_hint_rtl.custom_minimum_size.x = clampf(vw - 64.0, 300.0, 680.0 * p_scale)
+	ui_scale = clampf(vw / PORTRAIT_DESIGN_WIDTH, 1.0, PORTRAIT_SCALE_MAX) if is_portrait else 1.0
+	safe_margins = _resolve_safe_margins(vw, vh)
 
-	# Scale HUD controls proportionally in expanded portrait viewport so buttons/text stay crisp
-	var btn_h: float = round(48.0 * p_scale)
-	var act_w: float = round(140.0 * p_scale)
-	btn_place.custom_minimum_size = Vector2(act_w, btn_h)
-	btn_cancel.custom_minimum_size = Vector2(act_w, btn_h)
-	hud_perf_btn.custom_minimum_size = Vector2(round(48.0 * p_scale), btn_h)
-	hud_sound_btn.custom_minimum_size = Vector2(round(48.0 * p_scale), btn_h)
-	hud_pause_btn.custom_minimum_size = Vector2(round(56.0 * p_scale), btn_h)
-	hud_quit_btn.custom_minimum_size = Vector2(round(56.0 * p_scale), btn_h)
-	hud_score_lbl.add_theme_font_size_override("font_size", int(round(28.0 * p_scale)))
-	hud_diff_lbl.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
-	hud_score_caption.add_theme_font_size_override("font_size", int(round(15.0 * p_scale)))
-	hud_best_lbl.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
-	hud_turn_lbl.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
-	hud_bomb_lbl.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
-	hud_perf_btn.add_theme_font_size_override("font_size", int(round(14.0 * p_scale)))
-	hud_sound_btn.add_theme_font_size_override("font_size", int(round(14.0 * p_scale)))
-	hud_pause_btn.add_theme_font_size_override("font_size", int(round(15.0 * p_scale)))
-	hud_quit_btn.add_theme_font_size_override("font_size", int(round(15.0 * p_scale)))
-	btn_place.add_theme_font_size_override("font_size", int(round(17.0 * p_scale)))
-	btn_cancel.add_theme_font_size_override("font_size", int(round(17.0 * p_scale)))
-	hud_hint_rtl.add_theme_font_size_override("normal_font_size", int(round(15.0 * p_scale)))
-	hud_hint_rtl.add_theme_font_size_override("bold_font_size", int(round(15.0 * p_scale)))
+	var sm_t: float = float(safe_margins["top"])
+	var sm_b: float = float(safe_margins["bottom"])
+	var sm_l: float = float(safe_margins["left"])
+	var sm_r: float = float(safe_margins["right"])
+	var avail_w: float = maxf(300.0, vw - sm_l - sm_r)
 
+	# 1. Safe-area inset for overlay centers
+	for ctr in [title_center, custom_center, modal_center]:
+		ctr.offset_left = sm_l
+		ctr.offset_right = -sm_r
+		ctr.offset_top = sm_t
+		ctr.offset_bottom = -sm_b
+
+	# 2. HUD Top Bar (responsive 1-row landscape vs 2-row portrait) + Safe Area
+	hud_top_bar.offset_left = sm_l
+	hud_top_bar.offset_right = -sm_r
+	hud_top_bar.offset_top = sm_t
+	hud_top_bar.offset_bottom = maxf(hud_top_bar.offset_bottom, sm_t + float(_s(72.0)))
+	hud_top_bar.add_theme_stylebox_override("panel", _style_box_scaled(
+		Color(0.04, 0.045, 0.12, 0.88), Color(0.28, 0.32, 0.56, 0.35), 1.0, 0.0,
+		12.0 if is_portrait else 16.0, 8.0 if is_portrait else 10.0
+	))
+	hud_top_box.vertical = is_portrait
+	hud_top_box.add_theme_constant_override("separation", _s(8.0 if is_portrait else 12.0))
+	hud_left_flow.alignment = FlowContainer.ALIGNMENT_CENTER if is_portrait else FlowContainer.ALIGNMENT_BEGIN
+	hud_left_flow.add_theme_constant_override("h_separation", _s(10.0 if is_portrait else 12.0))
+	hud_left_flow.add_theme_constant_override("v_separation", _s(5.0))
+	hud_right_box.alignment = BoxContainer.ALIGNMENT_CENTER if is_portrait else BoxContainer.ALIGNMENT_END
+	hud_right_box.add_theme_constant_override("separation", _s(7.0 if is_portrait else 8.0))
+	hud_score_wrap.add_theme_constant_override("separation", _s(7.0))
+	hud_bomb_hb.add_theme_constant_override("separation", _s(5.0))
+
+	hud_diff_pill.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.14, 0.14, 0.33, 0.95), BlConst.COL_ACC, 2.0, 14.0, 10.0, 4.0))
+	hud_bomb_pill.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.09, 0.10, 0.24, 0.92), Color(0.35, 0.38, 0.62, 0.55), 1.0, 14.0, 9.0, 4.0))
+	hud_bomb_ring.custom_minimum_size = Vector2(_s(28.0), _s(28.0))
+	hud_bomb_ring.queue_redraw()
+
+	var hud_btn_h: int = _s(44.0 if is_portrait else 46.0)
+	hud_perf_btn.custom_minimum_size = Vector2(_s(46.0), hud_btn_h)
+	hud_sound_btn.custom_minimum_size = Vector2(_s(46.0), hud_btn_h)
+	hud_pause_btn.custom_minimum_size = Vector2(_s(54.0), hud_btn_h)
+	hud_quit_btn.custom_minimum_size = Vector2(_s(54.0), hud_btn_h)
+
+	hud_score_lbl.add_theme_font_size_override("font_size", _fs(28.0))
+	hud_diff_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	hud_score_caption.add_theme_font_size_override("font_size", _fs(16.0))
+	hud_best_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	hud_turn_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	hud_bomb_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	hud_perf_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	hud_sound_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	hud_pause_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	hud_quit_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	_style_btn(hud_pause_btn, Color(0.11, 0.12, 0.28, 0.92), Color(0.42, 0.46, 0.72, 0.55), BlConst.COL_FG, 10.0, 1.0, 10.0 if is_portrait else 12.0, 6.0 if is_portrait else 8.0)
+	_style_btn(hud_quit_btn, Color(0.11, 0.12, 0.28, 0.92), Color(0.42, 0.46, 0.72, 0.55), BlConst.COL_FG, 10.0, 1.0, 10.0 if is_portrait else 12.0, 6.0 if is_portrait else 8.0)
+
+	# 3. HUD Bottom Bar + Safe Area
+	var bot_pad: float = float(_s(10.0))
+	var bot_off: float = -(bot_pad + sm_b)
+	hud_bot_bar.offset_bottom = bot_off
+	hud_bot_bar.offset_top = minf(hud_bot_bar.offset_top, bot_off - float(_s(76.0)))
+	hud_bot_bar.offset_left = float(_s(12.0)) + sm_l
+	hud_bot_bar.offset_right = -(float(_s(12.0)) + sm_r)
+	hud_bot_bar.add_theme_constant_override("separation", _s(6.0))
+
+	onboard_box.add_theme_constant_override("h_separation", _s(8.0))
+	onboard_box.add_theme_constant_override("v_separation", _s(5.0))
+	for i in range(ob_labels.size()):
+		ob_labels[i].add_theme_font_size_override("font_size", _fs(16.0))
+
+	hud_hint_panel.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.05, 0.055, 0.14, 0.78), Color(0.32, 0.35, 0.55, 0.35), 1.0, 12.0, 14.0, 5.0))
+	var hint_w: float = clampf(avail_w - float(_s(40.0)), 300.0, 660.0 * ui_scale if is_portrait else 860.0)
+	hud_hint_rtl.custom_minimum_size = Vector2(hint_w, float(_s(24.0)))
+	var hint_fs: int = _fs(18.0)
+	hud_hint_rtl.add_theme_font_size_override("normal_font_size", hint_fs)
+	hud_hint_rtl.add_theme_font_size_override("bold_font_size", hint_fs)
+
+	hud_actions_box.add_theme_constant_override("separation", _s(14.0))
+	var act_w: int = _s(160.0)
+	var act_h: int = _s(48.0)
+	btn_place.custom_minimum_size = Vector2(act_w, act_h)
+	btn_cancel.custom_minimum_size = Vector2(act_w, act_h)
+	btn_place.add_theme_font_size_override("font_size", _fs(18.0))
+	btn_cancel.add_theme_font_size_override("font_size", _fs(18.0))
+	_style_btn(btn_place, Color(0.14, 0.42, 0.28, 0.95), Color(0.32, 0.90, 0.58), Color.WHITE, 12.0, 2.0)
+	_style_btn(btn_cancel, Color(0.28, 0.14, 0.18, 0.95), BlConst.COL_ACC, Color.WHITE, 12.0, 2.0)
+
+	# 4. Chain Banner
+	chain_big_lbl.add_theme_font_size_override("font_size", _fs(34.0))
+	chain_sub_lbl.add_theme_font_size_override("font_size", _fs(18.0))
+
+	# 5. Title Screen
+	var title_w: float = clampf(avail_w - float(_s(20.0)), 320.0, 660.0 * ui_scale if is_portrait else 660.0)
+	title_card.custom_minimum_size.x = title_w
+	title_card.add_theme_stylebox_override("panel", _style_box_scaled(
+		Color(0.055, 0.060, 0.165, 0.93), Color(0.45, 0.52, 0.85, 0.45), 2.0, 20.0,
+		20.0 if is_portrait else 26.0, 18.0 if is_portrait else 20.0
+	))
+	title_vbox.add_theme_constant_override("separation", _s(9.0))
+	title_logo_lbl.add_theme_font_size_override("font_size", _fs(48.0 if is_portrait else 52.0))
+	title_sub_lbl.add_theme_font_size_override("font_size", _fs(24.0))
+
+	title_chips_flow.add_theme_constant_override("h_separation", _s(8.0))
+	title_chips_flow.add_theme_constant_override("v_separation", _s(6.0))
+	for tb in [title_sound_btn, title_bgm_btn, title_perf_btn]:
+		tb.custom_minimum_size = Vector2(_s(44.0), _s(44.0))
+		tb.add_theme_font_size_override("font_size", _fs(17.0))
+
+	title_lang_bar.add_theme_constant_override("h_separation", _s(6.0))
+	title_lang_bar.add_theme_constant_override("v_separation", _s(6.0))
+	title_lang_lbl.add_theme_font_size_override("font_size", _fs(16.0))
+	for code in title_lang_btns.keys():
+		var lb: Button = title_lang_btns[code]
+		lb.custom_minimum_size = Vector2(_s(60.0), _s(38.0))
+		lb.add_theme_font_size_override("font_size", _fs(16.0))
+
+	title_diff_vbox.add_theme_constant_override("separation", _s(8.0))
+	for d in BlConst.ALL_DIFFICULTIES:
+		var db: Button = diff_btns[d]
+		db.custom_minimum_size = Vector2(0.0, float(_s(76.0)))
+		db.add_theme_font_size_override("font_size", _fs(16.0))
+		var hb: HBoxContainer = diff_hbs[d]
+		hb.offset_left = float(_s(14.0))
+		hb.offset_right = -float(_s(14.0))
+		hb.offset_top = float(_s(6.0))
+		hb.offset_bottom = -float(_s(6.0))
+		hb.add_theme_constant_override("separation", _s(8.0))
+		diff_name_lbls[d].add_theme_font_size_override("font_size", _fs(19.0))
+		diff_desc_lbls[d].add_theme_font_size_override("font_size", _fs(16.0))
+		diff_best_lbls[d].add_theme_font_size_override("font_size", _fs(16.0))
+
+	btn_start.custom_minimum_size = Vector2(0.0, float(_s(54.0)))
+	btn_start.add_theme_font_size_override("font_size", _fs(22.0))
+	_style_btn(btn_start, Color(0.85, 0.34, 0.16, 1.0), Color(1.0, 0.62, 0.35), Color.WHITE, 14.0, 2.0)
+
+	btn_guide.custom_minimum_size = Vector2(0.0, float(_s(46.0)))
+	btn_guide.add_theme_font_size_override("font_size", _fs(18.0))
+	_style_btn(btn_guide, Color(0.12, 0.16, 0.36, 0.95), Color(0.48, 0.62, 0.95), Color(0.85, 0.92, 1.0), 12.0, 2.0)
+
+	title_how_hb.add_theme_constant_override("separation", _s(8.0))
+	for i in range(how_panels.size()):
+		how_panels[i].add_theme_stylebox_override("panel", _style_box_scaled(Color(0.08, 0.09, 0.22, 0.85), Color(0.30, 0.34, 0.55, 0.35), 1.0, 10.0, 8.0, 6.0))
+		how_tags[i].add_theme_font_size_override("font_size", _fs(16.0))
+		how_texts[i].add_theme_font_size_override("font_size", _fs(16.0))
+
+	title_hint_lbl.add_theme_font_size_override("font_size", _fs(16.0))
+
+	# 6. Custom Screen
+	var custom_w: float = clampf(avail_w - float(_s(20.0)), 340.0, 680.0 * ui_scale if is_portrait else 880.0)
+	custom_card.custom_minimum_size.x = custom_w
+	custom_card.add_theme_stylebox_override("panel", _style_box_scaled(
+		Color(0.06, 0.065, 0.175, 0.96), Color(0.45, 0.52, 0.85, 0.5), 2.0, 18.0,
+		18.0 if is_portrait else 24.0, 16.0 if is_portrait else 20.0
+	))
+	custom_vbox.add_theme_constant_override("separation", _s(10.0))
+	custom_title_lbl.add_theme_font_size_override("font_size", _fs(28.0))
+	custom_pieces_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	custom_pieces_hint_lbl.add_theme_font_size_override("font_size", _fs(16.0))
+	custom_groups_box.add_theme_constant_override("h_separation", _s(8.0))
+	custom_groups_box.add_theme_constant_override("v_separation", _s(8.0))
+	custom_detail_panel.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.08, 0.09, 0.22, 0.85), Color(0.32, 0.36, 0.60, 0.4), 1.0, 10.0, 10.0, 8.0))
+	custom_detail_box.add_theme_constant_override("h_separation", _s(6.0))
+	custom_detail_box.add_theme_constant_override("v_separation", _s(6.0))
+	custom_bombs_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	custom_bomb_row.add_theme_constant_override("separation", _s(10.0))
+	for b in custom_bomb_btns:
+		b.custom_minimum_size = Vector2(_s(88.0), _s(44.0))
+		b.add_theme_font_size_override("font_size", _fs(17.0))
+	custom_interval_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	custom_interval_row.add_theme_constant_override("separation", _s(10.0))
+	for ivb in custom_interval_btns:
+		ivb.custom_minimum_size = Vector2(_s(82.0), _s(44.0))
+		ivb.add_theme_font_size_override("font_size", _fs(17.0))
+	custom_act_row.add_theme_constant_override("separation", _s(16.0))
+	custom_start_btn.custom_minimum_size = Vector2(_s(180.0), _s(48.0))
+	custom_start_btn.add_theme_font_size_override("font_size", _fs(18.0))
+	_style_btn(custom_start_btn, Color(0.85, 0.34, 0.16, 1.0), Color(1.0, 0.62, 0.35), Color.WHITE, 12.0, 2.0)
+	custom_back_btn.custom_minimum_size = Vector2(_s(160.0), _s(48.0))
+	custom_back_btn.add_theme_font_size_override("font_size", _fs(18.0))
+	_style_btn(custom_back_btn, Color(0.11, 0.12, 0.28, 0.92), Color(0.42, 0.46, 0.72, 0.55), BlConst.COL_FG, 12.0, 1.0)
+
+	# 7. Guide Screen
+	var gm_h: int = _s(14.0) if is_portrait else 60
+	var gm_v: int = _s(14.0) if is_portrait else 36
+	guide_margin.add_theme_constant_override("margin_left", gm_h + int(round(sm_l)))
+	guide_margin.add_theme_constant_override("margin_right", gm_h + int(round(sm_r)))
+	guide_margin.add_theme_constant_override("margin_top", gm_v + int(round(sm_t)))
+	guide_margin.add_theme_constant_override("margin_bottom", gm_v + int(round(sm_b)))
 	if guide_view != null:
-		guide_view.set_portrait(is_portrait)
+		guide_view.set_layout(is_portrait, ui_scale)
+
+	# 8. Modal Overlay
+	var modal_w: float = clampf(avail_w - float(_s(24.0)), 320.0, 620.0 * ui_scale if is_portrait else 520.0)
+	modal_card.custom_minimum_size.x = modal_w
+	modal_card.add_theme_stylebox_override("panel", _style_box_scaled(
+		Color(0.06, 0.065, 0.18, 0.96), Color(0.45, 0.52, 0.85, 0.55), 2.0, 18.0,
+		22.0 if is_portrait else 28.0, 20.0 if is_portrait else 24.0
+	))
+	modal_vbox.add_theme_constant_override("separation", _s(12.0))
+	modal_title_lbl.add_theme_font_size_override("font_size", _fs(32.0))
+	modal_badge_lbl.add_theme_font_size_override("font_size", _fs(19.0))
+	modal_score_lbl.add_theme_font_size_override("font_size", _fs(26.0))
+	modal_sub_lbl.add_theme_font_size_override("font_size", _fs(16.0))
+	modal_chips_box.add_theme_constant_override("h_separation", _s(8.0))
+	modal_chips_box.add_theme_constant_override("v_separation", _s(8.0))
+	for mb in [modal_sound_btn, modal_bgm_btn, modal_perf_btn]:
+		mb.custom_minimum_size = Vector2(_s(44.0), _s(42.0))
+		mb.add_theme_font_size_override("font_size", _fs(16.0))
+	for code in modal_lang_btns.keys():
+		var mlb: Button = modal_lang_btns[code]
+		mlb.custom_minimum_size = Vector2(_s(56.0), _s(38.0))
+		mlb.add_theme_font_size_override("font_size", _fs(16.0))
+	modal_actions_box.add_theme_constant_override("separation", _s(10.0))
+	for ai in range(modal_action_btns.size()):
+		_apply_modal_action_style(modal_action_btns[ai], modal_action_kinds[ai] if ai < modal_action_kinds.size() else "")
+	confirm_box.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.22, 0.08, 0.12, 0.95), Color(1.0, 0.45, 0.45, 0.8), 2.0, 12.0, 14.0, 12.0))
+	confirm_vbox.add_theme_constant_override("separation", _s(10.0))
+	confirm_msg_lbl.add_theme_font_size_override("font_size", _fs(17.0))
+	confirm_hbox.add_theme_constant_override("separation", _s(14.0))
+	confirm_no_btn.custom_minimum_size = Vector2(_s(120.0), _s(44.0))
+	confirm_no_btn.add_theme_font_size_override("font_size", _fs(17.0))
+	_style_btn(confirm_no_btn, Color(0.11, 0.12, 0.28, 0.92), Color(0.42, 0.46, 0.72, 0.55), BlConst.COL_FG, 10.0, 1.0)
+	confirm_yes_btn.custom_minimum_size = Vector2(_s(120.0), _s(44.0))
+	confirm_yes_btn.add_theme_font_size_override("font_size", _fs(17.0))
+	_style_btn(confirm_yes_btn, Color(0.60, 0.14, 0.16, 0.95), Color(1.0, 0.55, 0.55), Color.WHITE, 10.0, 2.0)
+
+	# 9. Toast
+	toast_panel.add_theme_stylebox_override("panel", _style_box_scaled(Color(0.28, 0.21, 0.07, 0.96), BlConst.COL_GOLD, 2.0, 14.0, 16.0, 8.0))
+	toast_hbox.add_theme_constant_override("separation", _s(12.0))
+	toast_lbl.add_theme_font_size_override("font_size", _fs(16.0))
+	toast_close_btn.custom_minimum_size = Vector2(_s(76.0), _s(38.0))
+	toast_close_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	_style_btn(toast_close_btn, Color(0.11, 0.12, 0.28, 0.92), Color(0.42, 0.46, 0.72, 0.55), BlConst.COL_FG, 10.0, 1.0)
+
+	# Re-apply dynamic button styles at new scale
+	_refresh_diff_highlights()
+	if i18n != null:
+		sync_chips(_last_muted, _last_bgm_on, _last_low_perf)
+		sync_lang_pills()
+		if custom_overlay.visible or custom_groups_box.get_child_count() > 0:
+			render_custom_ui()
+
+	# Clear stale HUD heights when orientation, scale, or safe area changes so offsets & measure_hud_heights() are immediately accurate
+	var top_min_h: float = hud_top_bar.get_combined_minimum_size().y
+	hud_top_bar.offset_top = sm_t
+	hud_top_bar.offset_bottom = sm_t + maxf(top_min_h, float(_s(72.0)))
+	var bot_min_h: float = hud_bot_bar.get_combined_minimum_size().y
+	hud_bot_bar.offset_bottom = bot_off
+	hud_bot_bar.offset_top = bot_off - maxf(bot_min_h, float(_s(76.0)))
+	if prev_portrait != is_portrait or absf(prev_scale - ui_scale) > 0.01:
+		hud_top_bar.queue_sort()
+		hud_bot_bar.queue_sort()
+
+	_update_toast_position()
 
 
 func measure_hud_heights() -> Vector2:
-	var top_h: float = 112.0 if is_portrait else 72.0
-	var bot_h: float = 110.0 if is_portrait else 76.0
-	if hud_root.visible:
-		if hud_top_bar.size.y > 20.0:
-			top_h = ceil(hud_top_bar.size.y)
-		if hud_bot_bar.size.y > 20.0:
-			bot_h = ceil(hud_bot_bar.size.y) + 12.0
-	return Vector2(top_h, bot_h)
+	var sm_t: float = float(safe_margins["top"])
+	var sm_b: float = float(safe_margins["bottom"])
+	var bot_pad: float = float(_s(10.0))
+	var top_bar_h: float = float(_s(122.0)) if is_portrait else 72.0
+	var bot_bar_h: float = float(_s(118.0)) if is_portrait else 76.0
+	if hud_root != null and hud_root.visible:
+		var top_min: float = hud_top_bar.get_combined_minimum_size().y
+		var top_cur: float = hud_top_bar.size.y if hud_top_bar.size.y > 20.0 else 0.0
+		if maxf(top_min, top_cur) > 20.0:
+			top_bar_h = ceil(maxf(top_min, top_cur))
+		var bot_min: float = hud_bot_bar.get_combined_minimum_size().y
+		var bot_cur: float = hud_bot_bar.size.y if hud_bot_bar.size.y > 20.0 else 0.0
+		if maxf(bot_min, bot_cur) > 20.0:
+			bot_bar_h = ceil(maxf(bot_min, bot_cur))
+	return Vector2(sm_t + top_bar_h, sm_b + bot_pad + bot_bar_h)
 
 
 func show_screen(screen_name: String, guide_from_pause: bool = false) -> void:
@@ -1043,9 +1429,9 @@ func _refresh_diff_highlights() -> void:
 		var btn: Button = diff_btns[d]
 		var sel: bool = (d == focused_diff)
 		if sel:
-			_style_btn(btn, Color(0.14, 0.17, 0.42, 0.98), BlConst.COL_GOLD, Color.WHITE, 12, 2)
+			_style_btn(btn, Color(0.14, 0.17, 0.42, 0.98), BlConst.COL_GOLD, Color.WHITE, 12.0, 2.0)
 		else:
-			_style_btn(btn, Color(0.08, 0.09, 0.22, 0.90), Color(0.32, 0.36, 0.58, 0.45), BlConst.COL_FG, 12, 1)
+			_style_btn(btn, Color(0.08, 0.09, 0.22, 0.90), Color(0.32, 0.36, 0.58, 0.45), BlConst.COL_FG, 12.0, 1.0)
 		diff_name_lbls[d].add_theme_color_override("font_color", BlConst.COL_GOLD if sel else Color.WHITE)
 
 
@@ -1056,29 +1442,39 @@ func set_focused_diff(d: String) -> void:
 
 
 func sync_chips(muted: bool, bgm_on: bool, low_perf: bool) -> void:
+	_last_muted = muted
+	_last_bgm_on = bgm_on
+	_last_low_perf = low_perf
+	var chip_pad_h: float = 10.0 if is_portrait else 12.0
+	var chip_pad_v: float = 6.0 if is_portrait else 8.0
+
 	var s_lbl: String = i18n.t("sound.off") if muted else i18n.t("sound.on")
 	for sb in [hud_sound_btn, title_sound_btn, modal_sound_btn]:
 		sb.text = s_lbl
+		var ph: float = chip_pad_h if sb == hud_sound_btn else 14.0
+		var pv: float = chip_pad_v if sb == hud_sound_btn else 8.0
 		if muted:
-			_style_btn(sb, Color(0.33, 0.10, 0.10, 0.92), Color(1.0, 0.54, 0.54), Color(1.0, 0.79, 0.79), 15, 2)
+			_style_btn(sb, Color(0.33, 0.10, 0.10, 0.92), Color(1.0, 0.54, 0.54), Color(1.0, 0.79, 0.79), 15.0, 2.0, ph, pv)
 		else:
-			_style_btn(sb, Color(0.08, 0.25, 0.18, 0.92), Color(0.38, 0.91, 0.63), Color(0.66, 0.96, 0.80), 15, 2)
+			_style_btn(sb, Color(0.08, 0.25, 0.18, 0.92), Color(0.38, 0.91, 0.63), Color(0.66, 0.96, 0.80), 15.0, 2.0, ph, pv)
 
 	var b_lbl: String = i18n.t("bgm.on") if bgm_on else i18n.t("bgm.off")
 	for bb in [title_bgm_btn, modal_bgm_btn]:
 		bb.text = b_lbl
 		if bgm_on:
-			_style_btn(bb, Color(0.14, 0.12, 0.34, 0.92), Color(0.66, 0.55, 1.0), Color(0.88, 0.83, 1.0), 15, 2)
+			_style_btn(bb, Color(0.14, 0.12, 0.34, 0.92), Color(0.66, 0.55, 1.0), Color(0.88, 0.83, 1.0), 15.0, 2.0)
 		else:
-			_style_btn(bb, Color(0.28, 0.11, 0.15, 0.92), Color(0.90, 0.53, 0.61), Color(1.0, 0.79, 0.83), 15, 2)
+			_style_btn(bb, Color(0.28, 0.11, 0.15, 0.92), Color(0.90, 0.53, 0.61), Color(1.0, 0.79, 0.83), 15.0, 2.0)
 
 	var p_lbl: String = i18n.t("perf.low") if low_perf else i18n.t("perf.high")
 	for pb in [title_perf_btn, modal_perf_btn, hud_perf_btn]:
 		pb.text = p_lbl
+		var ph2: float = chip_pad_h if pb == hud_perf_btn else 14.0
+		var pv2: float = chip_pad_v if pb == hud_perf_btn else 8.0
 		if low_perf:
-			_style_btn(pb, Color(0.29, 0.21, 0.07, 0.92), BlConst.COL_GOLD, Color(1.0, 0.91, 0.54), 15, 2)
+			_style_btn(pb, Color(0.29, 0.21, 0.07, 0.92), BlConst.COL_GOLD, Color(1.0, 0.91, 0.54), 15.0, 2.0, ph2, pv2)
 		else:
-			_style_btn(pb, Color(0.11, 0.17, 0.35, 0.92), Color(0.48, 0.69, 1.0), Color(0.78, 0.87, 1.0), 15, 2)
+			_style_btn(pb, Color(0.11, 0.17, 0.35, 0.92), Color(0.48, 0.69, 1.0), Color(0.78, 0.87, 1.0), 15.0, 2.0, ph2, pv2)
 
 
 func sync_lang_pills() -> void:
@@ -1088,9 +1484,9 @@ func sync_lang_pills() -> void:
 			lb.text = i18n.t(str(lb.get_meta("lang_key")))
 			var act: bool = (code == i18n.current_lang)
 			if act:
-				_style_btn(lb, Color(0.26, 0.42, 0.78, 0.95), Color(0.55, 0.75, 1.0), Color.WHITE, 12, 2)
+				_style_btn(lb, Color(0.26, 0.42, 0.78, 0.95), Color(0.55, 0.75, 1.0), Color.WHITE, 12.0, 2.0, 12.0, 6.0)
 			else:
-				_style_btn(lb, Color(0.08, 0.09, 0.22, 0.85), Color(0.32, 0.36, 0.58, 0.45), BlConst.COL_DIM, 12, 1)
+				_style_btn(lb, Color(0.08, 0.09, 0.22, 0.85), Color(0.32, 0.36, 0.58, 0.45), BlConst.COL_DIM, 12.0, 1.0, 12.0, 6.0)
 
 
 func sync_title(settings: Dictionary) -> void:
@@ -1122,16 +1518,16 @@ func render_custom_ui() -> void:
 		var badge: String = i18n.t("opt.off") if st == "none" else ("%d/%d" % [count, p_list.size()])
 		var btn := Button.new()
 		btn.text = "%s (%s)" % [grp_label, badge]
-		btn.custom_minimum_size = Vector2(118, 44)
+		btn.custom_minimum_size = Vector2(_s(124.0), _s(44.0))
 		btn.add_theme_font_override("font", font_bold)
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.add_theme_font_size_override("font_size", _fs(16.0))
 		var is_foc: bool = (gi == custom_focus_group)
 		if st == "all":
-			_style_btn(btn, Color(0.14, 0.34, 0.28, 0.95), BlConst.COL_GOLD if is_foc else BlConst.COL_GREEN, Color.WHITE, 10, 2)
+			_style_btn(btn, Color(0.14, 0.34, 0.28, 0.95), BlConst.COL_GOLD if is_foc else BlConst.COL_GREEN, Color.WHITE, 10.0, 2.0, 12.0, 6.0)
 		elif st == "partial":
-			_style_btn(btn, Color(0.24, 0.22, 0.44, 0.95), BlConst.COL_GOLD if is_foc else BlConst.COL_BLUE, Color.WHITE, 10, 2)
+			_style_btn(btn, Color(0.24, 0.22, 0.44, 0.95), BlConst.COL_GOLD if is_foc else BlConst.COL_BLUE, Color.WHITE, 10.0, 2.0, 12.0, 6.0)
 		else:
-			_style_btn(btn, Color(0.10, 0.10, 0.22, 0.85), BlConst.COL_GOLD if is_foc else Color(0.35, 0.38, 0.55), BlConst.COL_DIM, 10, 2 if is_foc else 1)
+			_style_btn(btn, Color(0.10, 0.10, 0.22, 0.85), BlConst.COL_GOLD if is_foc else Color(0.35, 0.38, 0.55), BlConst.COL_DIM, 10.0, 2.0 if is_foc else 1.0, 12.0, 6.0)
 
 		var cap_gi: int = gi
 		var cap_st: String = st
@@ -1158,10 +1554,10 @@ func render_custom_ui() -> void:
 	var active_label: String = i18n.t("group.%d" % (custom_focus_group + 1))
 	var all_btn := Button.new()
 	all_btn.text = i18n.t("custom.groupAll", {"group": active_label})
-	all_btn.custom_minimum_size = Vector2(0, 40)
+	all_btn.custom_minimum_size = Vector2(0.0, float(_s(42.0)))
 	all_btn.add_theme_font_override("font", font_bold)
-	all_btn.add_theme_font_size_override("font_size", 14)
-	_style_btn(all_btn, Color(0.18, 0.24, 0.48, 0.95), BlConst.COL_BLUE, Color.WHITE, 10, 1)
+	all_btn.add_theme_font_size_override("font_size", _fs(16.0))
+	_style_btn(all_btn, Color(0.18, 0.24, 0.48, 0.95), BlConst.COL_BLUE, Color.WHITE, 10.0, 1.0, 12.0, 6.0)
 	all_btn.pressed.connect(func():
 		var pl: Array = active_grp["pieces"]
 		var all_on: bool = true
@@ -1188,13 +1584,13 @@ func render_custom_ui() -> void:
 		var on: bool = custom_cfg.selected_pieces.has(pname)
 		var pill := Button.new()
 		pill.text = "%s (%d)" % [pname, bcount]
-		pill.custom_minimum_size = Vector2(76, 40)
+		pill.custom_minimum_size = Vector2(_s(82.0), _s(42.0))
 		pill.add_theme_font_override("font", font_bold)
-		pill.add_theme_font_size_override("font_size", 14)
+		pill.add_theme_font_size_override("font_size", _fs(16.0))
 		if on:
-			_style_btn(pill, Color(0.18, 0.38, 0.62, 0.95), Color(0.55, 0.78, 1.0), Color.WHITE, 10, 2)
+			_style_btn(pill, Color(0.18, 0.38, 0.62, 0.95), Color(0.55, 0.78, 1.0), Color.WHITE, 10.0, 2.0, 10.0, 6.0)
 		else:
-			_style_btn(pill, Color(0.09, 0.09, 0.20, 0.85), Color(0.32, 0.35, 0.50), BlConst.COL_DIM, 10, 1)
+			_style_btn(pill, Color(0.09, 0.09, 0.20, 0.85), Color(0.32, 0.35, 0.50), BlConst.COL_DIM, 10.0, 1.0, 10.0, 6.0)
 		var cap_pn: String = pname
 		pill.pressed.connect(func():
 			if custom_cfg.selected_pieces.has(cap_pn):
@@ -1210,17 +1606,17 @@ func render_custom_ui() -> void:
 		var bv: int = int(b.get_meta("val"))
 		b.text = i18n.t("opt.off") if bv == 0 else str(bv)
 		if bv == custom_cfg.bombs_per_piece:
-			_style_btn(b, Color(0.24, 0.36, 0.68, 0.95), BlConst.COL_GOLD, Color.WHITE, 10, 2)
+			_style_btn(b, Color(0.24, 0.36, 0.68, 0.95), BlConst.COL_GOLD, Color.WHITE, 10.0, 2.0)
 		else:
-			_style_btn(b, Color(0.09, 0.10, 0.22, 0.88), Color(0.35, 0.38, 0.58), BlConst.COL_DIM, 10, 1)
+			_style_btn(b, Color(0.09, 0.10, 0.22, 0.88), Color(0.35, 0.38, 0.58), BlConst.COL_DIM, 10.0, 1.0)
 
 	for ivb in custom_interval_btns:
 		var inv: int = int(ivb.get_meta("val"))
 		ivb.text = i18n.t("opt.off") if inv == 0 else str(inv)
 		if inv == custom_cfg.bomb_piece_interval:
-			_style_btn(ivb, Color(0.24, 0.36, 0.68, 0.95), BlConst.COL_GOLD, Color.WHITE, 10, 2)
+			_style_btn(ivb, Color(0.24, 0.36, 0.68, 0.95), BlConst.COL_GOLD, Color.WHITE, 10.0, 2.0)
 		else:
-			_style_btn(ivb, Color(0.09, 0.10, 0.22, 0.88), Color(0.35, 0.38, 0.58), BlConst.COL_DIM, 10, 1)
+			_style_btn(ivb, Color(0.09, 0.10, 0.22, 0.88), Color(0.35, 0.38, 0.58), BlConst.COL_DIM, 10.0, 1.0)
 
 
 func sync_hud(game: BlGame, fx: Dictionary, settings: Dictionary, is_new_best: bool) -> void:
@@ -1235,6 +1631,7 @@ func sync_hud(game: BlGame, fx: Dictionary, settings: Dictionary, is_new_best: b
 		hud_best_lbl.text = i18n.t("best", {"score": BlConst.fmt_score(b)})
 	else:
 		hud_best_lbl.text = ""
+	hud_best_lbl.visible = not hud_best_lbl.text.is_empty()
 	hud_turn_lbl.text = i18n.t("hud.turn", {"n": game.turn_count})
 
 	var ready: bool = false
@@ -1263,13 +1660,13 @@ func sync_hud(game: BlGame, fx: Dictionary, settings: Dictionary, is_new_best: b
 		for i in range(3):
 			var st_i: int = i + 1
 			if st_i == step:
-				ob_chips[i].add_theme_stylebox_override("panel", _style_box(Color(0.24, 0.30, 0.62, 0.95), BlConst.COL_GOLD, 2, 14, 12, 4))
+				ob_chips[i].add_theme_stylebox_override("panel", _style_box_scaled(Color(0.24, 0.30, 0.62, 0.95), BlConst.COL_GOLD, 2.0, 14.0, 12.0, 4.0))
 				ob_labels[i].add_theme_color_override("font_color", BlConst.COL_GOLD)
 			elif st_i < step:
-				ob_chips[i].add_theme_stylebox_override("panel", _style_box(Color(0.09, 0.28, 0.20, 0.90), BlConst.COL_GREEN, 1, 14, 12, 4))
+				ob_chips[i].add_theme_stylebox_override("panel", _style_box_scaled(Color(0.09, 0.28, 0.20, 0.90), BlConst.COL_GREEN, 1.0, 14.0, 12.0, 4.0))
 				ob_labels[i].add_theme_color_override("font_color", BlConst.COL_GREEN)
 			else:
-				ob_chips[i].add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.09, 0.22, 0.82), Color(0.32, 0.36, 0.55, 0.45), 1, 14, 12, 4))
+				ob_chips[i].add_theme_stylebox_override("panel", _style_box_scaled(Color(0.08, 0.09, 0.22, 0.82), Color(0.32, 0.36, 0.55, 0.45), 1.0, 14.0, 12.0, 4.0))
 				ob_labels[i].add_theme_color_override("font_color", BlConst.COL_DIM)
 
 	var hint_key: String
@@ -1294,41 +1691,47 @@ func sync_hud(game: BlGame, fx: Dictionary, settings: Dictionary, is_new_best: b
 		chain_sub_lbl.text = str(fx["chain_sub"])
 		chain_sub_lbl.visible = not str(fx["chain_sub"]).is_empty()
 		chain_big_lbl.add_theme_color_override("font_color", Color(0.96, 0.72, 1.0) if is_big else BlConst.COL_GOLD)
-		chain_panel.add_theme_stylebox_override("panel", _style_box(
+		chain_panel.add_theme_stylebox_override("panel", _style_box_scaled(
 			Color(0.05, 0.03, 0.12, 0.88),
 			Color(0.83, 0.46, 1.0, 0.92) if is_big else Color(1.0, 0.77, 0.36, 0.85),
-			2, 14, 24, 10
+			2.0, 14.0, 24.0, 10.0
 		))
 
 	vignette_rect.alpha_val = float(fx["flash_alpha"])
 	vignette_rect.queue_redraw()
 
 
+func _apply_modal_action_style(btn: Button, kind: String) -> void:
+	btn.custom_minimum_size = Vector2(0.0, float(_s(48.0)))
+	btn.add_theme_font_override("font", font_bold)
+	btn.add_theme_font_size_override("font_size", _fs(18.0))
+	if kind == "primary":
+		_style_btn(btn, Color(0.85, 0.34, 0.16, 1.0), Color(1.0, 0.62, 0.35), Color.WHITE, 12.0, 2.0)
+	elif kind == "danger":
+		_style_btn(btn, Color(0.32, 0.12, 0.16, 0.92), Color(0.88, 0.40, 0.44), Color(1.0, 0.84, 0.84), 12.0, 2.0)
+	else:
+		_style_btn(btn, Color(0.12, 0.14, 0.32, 0.95), Color(0.45, 0.52, 0.82), Color.WHITE, 12.0, 2.0)
+
+
 func _set_modal_buttons(defs: Array) -> void:
 	for child in modal_actions_box.get_children():
 		child.queue_free()
 	modal_action_btns = []
+	modal_action_kinds = []
 	modal_action_fns = []
 	modal_focus_idx = 0
 	for i in range(defs.size()):
 		var d: Dictionary = defs[i]
 		var btn := Button.new()
 		btn.text = str(d["label"])
-		btn.custom_minimum_size = Vector2(0, 48)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_override("font", font_bold)
-		btn.add_theme_font_size_override("font_size", 18)
 		var kind: String = str(d.get("kind", ""))
-		if kind == "primary":
-			_style_btn(btn, Color(0.85, 0.34, 0.16, 1.0), Color(1.0, 0.62, 0.35), Color.WHITE, 12, 2)
-		elif kind == "danger":
-			_style_btn(btn, Color(0.32, 0.12, 0.16, 0.92), Color(0.88, 0.40, 0.44), Color(1.0, 0.84, 0.84), 12, 2)
-		else:
-			_style_btn(btn, Color(0.12, 0.14, 0.32, 0.95), Color(0.45, 0.52, 0.82), Color.WHITE, 12, 2)
+		_apply_modal_action_style(btn, kind)
 		var fn: Callable = d["fn"]
 		btn.pressed.connect(fn)
 		modal_actions_box.add_child(btn)
 		modal_action_btns.append(btn)
+		modal_action_kinds.append(kind)
 		modal_action_fns.append(fn)
 	if not modal_action_btns.is_empty():
 		modal_action_btns[0].grab_focus()
@@ -1416,6 +1819,7 @@ func open_gameover_modal(game: BlGame, prev_best: int, is_new_best: bool) -> voi
 func show_toast(msg: String = "") -> void:
 	toast_lbl.text = msg if not msg.is_empty() else i18n.t("toast.lowPerf")
 	toast_close_btn.text = i18n.t("toast.close")
+	_update_toast_position()
 	toast_panel.visible = true
 
 
@@ -1471,3 +1875,22 @@ func _walk_texts(node: Node, out: PackedStringArray) -> void:
 		out.append(node.get_parsed_text())
 	for c in node.get_children():
 		_walk_texts(c, out)
+
+
+func collect_visible_font_sizes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	_walk_font_sizes(ui_root, out)
+	return out
+
+
+func _walk_font_sizes(node: Node, out: Array[Dictionary]) -> void:
+	if node is Control and not node.visible:
+		return
+	if node is Label and not node.text.is_empty():
+		out.append({"type": "Label", "name": node.name, "text": node.text.substr(0, 24), "size": node.get_theme_font_size("font_size")})
+	elif node is Button and not node.text.is_empty():
+		out.append({"type": "Button", "name": node.name, "text": node.text.substr(0, 24), "size": node.get_theme_font_size("font_size")})
+	elif node is RichTextLabel and not node.get_parsed_text().is_empty():
+		out.append({"type": "RichTextLabel", "name": node.name, "text": node.get_parsed_text().substr(0, 24), "size": node.get_theme_font_size("normal_font_size")})
+	for c in node.get_children():
+		_walk_font_sizes(c, out)
