@@ -1,0 +1,42 @@
+; Engine configuration file.
+; 1010! Bombliss 3D — Godot 4.7 native remake (gl_compatibility)
+
+config_version=5
+
+[application]
+
+config/name="1010! Bombliss 3D"
+config/description="1010! Bombliss 3D — Godot 4.7 native remake with canon rules, 4 languages, and 3D board"
+config/version="1.0.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.043137, 0.043137, 0.101961, 1)
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[gui]
+
+common/snap_controls_to_pixels=false
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.043137, 0.043137, 0.101961, 1)

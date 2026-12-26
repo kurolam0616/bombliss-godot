@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Kurolam, OU=Games, O=Kurolam, L=HongKong, ST=HK, C=HK
+Signer #1 certificate SHA-256 digest: 7a66c28bd48958e8a273250466a1413d29110411c05d6f7729be6aa7265ce1c4
+Signer #1 certificate SHA-1 digest: 514db3d628eaca0b983f1515b2e197480bad0578
+Signer #1 certificate MD5 digest: 781b35a9ce5fcd21e65a1808e3bc01a4
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 3adbfc7be929b8c8844cbec282bbe79cb31aaf85d4b03001cfcc618403cc3d53
+Signer #1 public key SHA-1 digest: e24db3e9b51f20a0204ec2cf44602571c5f72e04
+Signer #1 public key MD5 digest: 8c822421c41303f775899ed76fff5f6a
